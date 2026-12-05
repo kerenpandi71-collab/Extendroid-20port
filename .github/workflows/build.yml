@@ -56,12 +56,21 @@ jobs:
           }
           EOF
 
-      - name: Build debug APK
-        run: ./gradlew assembleDebug --stacktrace
+      - name: Build debug APKs
+        run: |
+          ./gradlew :app:assembleDebug --stacktrace
+          ./gradlew :freepanel:assembleDebug --stacktrace
 
-      - name: Upload APK artifact
+      - name: Upload Extendroid APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: Extendroid-debug-apk
           path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      - name: Upload FreePanel APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FreePanel-debug-apk
+          path: freepanel/build/outputs/apk/debug/*.apk
           if-no-files-found: error

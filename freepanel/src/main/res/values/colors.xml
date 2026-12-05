@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="transparent">#00000000</color>
+    <color name="white">#FFFFFFFF</color>
+    <color name="theme0">#ECEFF4</color>
+    <color name="theme1">#A3BE8C</color>
+    <color name="theme2">#88C0D0</color>
+    <color name="theme3">#81A1C1</color>
+    <color name="theme4">#5E81AC</color>
+    <color name="theme5">#2E3440</color>
+    <color name="black">#FF000000</color>
+</resources>

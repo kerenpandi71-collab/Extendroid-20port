@@ -1,0 +1,19 @@
+<resources>
+    <string name="app_name">FreePanel</string>
+    <string name="app_logo">App logo</string>
+    <string name="open_menu">Open menu</string>
+    <string name="close">Close</string>
+    <string name="running">Running</string>
+    <string name="setup_shizuku_btn">Setup Shizuku</string>
+    <string name="setup_overlay_btn">Grant overlay permission</string>
+    <string name="start_panel">Start FreePanel</string>
+    <string name="install_shizuku_first">Install Shizuku first</string>
+    <string name="complete_setup_first">Complete the setup steps first</string>
+    <string name="status_shizuku_ok">Shizuku: connected ✔</string>
+    <string name="status_shizuku_missing">Shizuku: not connected</string>
+    <string name="status_overlay_ok">Overlay: granted ✔</string>
+    <string name="status_overlay_missing">Overlay: not granted</string>
+    <string name="status_projection_ok">Screen capture: granted ✔</string>
+    <string name="status_projection_missing">Screen capture: not granted</string>
+    <string name="status_projection_denied">Screen capture: denied</string>
+</resources>

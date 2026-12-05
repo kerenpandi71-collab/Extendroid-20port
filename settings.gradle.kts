@@ -21,3 +21,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "Extendroid"
 include(":app")
+include(":freepanel")
