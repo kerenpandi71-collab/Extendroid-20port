@@ -15,6 +15,10 @@
     <string name="backdrop_dim">Backdrop Dim</string>
     <string name="manage_tasks">Manage Tasks</string>
     <string name="app_logo">App logo</string>
+    <string name="url_backend_prod">https://extendroid.pages.dev/echo/backend</string>
+    <string name="url_backend_dev">https://extendroid.pages.dev/echo/backend-dev</string>
+    <string name="mappingJsonUrl">https://extendroid.pages.dev/echo/mappings.json</string>
+    <string name="disclaimerUrl">https://extendroid.pages.dev/disclaimer</string>
     <string name="open_menu">Open menu</string>
     <string name="close">Close</string>
     <string name="running">Running</string>
