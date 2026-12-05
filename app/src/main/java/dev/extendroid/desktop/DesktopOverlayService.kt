@@ -15,6 +15,7 @@ import android.view.ContextThemeWrapper
 import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.MotionEvent
+import android.view.Surface
 import android.view.SurfaceControl
 import android.view.SurfaceHolder
 import android.view.View
@@ -24,10 +25,12 @@ import android.widget.TextView
 import org.lsposed.hiddenapibypass.HiddenApiBypass
 
 /**
- * Dextop-style desktop: the system creates an overlay display
- * (Settings.Global.overlay_display_devices), it is mirrored into a SurfaceView, and
- * that SurfaceView lives in a full-screen accessibility overlay that sits above
- * (and so hides) the system's own "Overlay #1" window.
+ * Dextop-style desktop. The display is a trusted virtual display created directly
+ * through the Shizuku desktop service (IDesktopService.createDisplay), so the system
+ * never draws its own "Overlay #N" mirror window on the phone and frames render
+ * straight into the host SurfaceView. If the firmware rejects that route, the service
+ * falls back to the legacy Settings.Global.overlay_display_devices route, whose
+ * system window is mirrored into the SurfaceView and hidden behind this overlay.
  */
 class DesktopOverlayService : AccessibilityService(), SurfaceHolder.Callback {
 
@@ -53,6 +56,7 @@ class DesktopOverlayService : AccessibilityService(), SurfaceHolder.Callback {
     private var status: TextView? = null
     private var layer: SurfaceControl? = null
     private var displayId = -1
+    private var legacyDisplay = false
     private var dw = 1920
     private var dh = 1080
     private var dpi = 240
@@ -128,7 +132,6 @@ class DesktopOverlayService : AccessibilityService(), SurfaceHolder.Callback {
         hostWindowParams = lp
         (getSystemService(WINDOW_SERVICE) as WindowManager).addView(v, lp)
         root = v
-        createOverlayDisplay(prefs.systemDecorations, prefs.homeComponent)
     }
 
     /**
@@ -164,12 +167,15 @@ class DesktopOverlayService : AccessibilityService(), SurfaceHolder.Callback {
         hostWindowParams = null
         surfaceView = null
         val hadDisplay = displayId >= 0
+        val legacy = legacyDisplay
         displayId = -1
+        legacyDisplay = false
         DesktopSession.overlayDisplayId = -1
         val s = Privileged.service
         if (hadDisplay && s != null) Thread {
             try {
-                s.exec("settings delete global overlay_display_devices")
+                if (legacy) s.exec("settings delete global overlay_display_devices")
+                else s.releaseDisplay()
             } catch (_: Throwable) {
             }
         }.start()
@@ -188,6 +194,53 @@ class DesktopOverlayService : AccessibilityService(), SurfaceHolder.Callback {
         }.map { it.displayId }.toSet()
     }
 
+    /**
+     * Creates the desktop as a trusted virtual display owned by the Shizuku desktop
+     * service. Unlike the legacy overlay route below, no system mirror window is
+     * created on the phone, so there is nothing to hide.
+     */
+    private fun createDesktopDisplay(surface: Surface) {
+        val prefs = Prefs(this)
+        val ok = Privileged.withService { s ->
+            Thread {
+                var id = -1
+                var error = ""
+                try {
+                    id = s.createDisplay(
+                        getString(R.string.display_name), dw, dh, dpi, surface, prefs.systemDecorations
+                    )
+                    if (id < 0) error = s.lastError()
+                } catch (t: Throwable) {
+                    error = t.toString()
+                }
+                main.post {
+                    if (root == null) return@post
+                    if (id < 0) {
+                        status?.text = getString(R.string.overlay_failed) + "\n" + error
+                        createOverlayDisplay(prefs.systemDecorations, prefs.homeComponent)
+                        return@post
+                    }
+                    displayId = id
+                    DesktopSession.overlayDisplayId = id
+                    status?.visibility = View.GONE
+                    Thread {
+                        SystemClock.sleep(900)
+                        try {
+                            s.startHome(id, prefs.homeComponent)
+                        } catch (_: Throwable) {
+                        }
+                    }.start()
+                }
+            }.start()
+        }
+        if (!ok) status?.setText(R.string.shizuku_needed)
+    }
+
+    /**
+     * Legacy fallback: the system creates an overlay display
+     * (Settings.Global.overlay_display_devices), it is mirrored into a SurfaceView, and
+     * the system's own "Overlay #N" window is hidden behind this accessibility host.
+     */
     private fun createOverlayDisplay(decorations: Boolean, home: String) {
         val ok = Privileged.withService { s ->
             Thread {
@@ -219,6 +272,7 @@ class DesktopOverlayService : AccessibilityService(), SurfaceHolder.Callback {
                         status?.text = getString(R.string.overlay_failed) + "\n" + error
                         return@post
                     }
+                    legacyDisplay = true
                     displayId = id
                     DesktopSession.overlayDisplayId = id
                     // The system creates its mini-window after the overlay display
@@ -227,6 +281,7 @@ class DesktopOverlayService : AccessibilityService(), SurfaceHolder.Callback {
                     main.postDelayed({
                         if (root != null && displayId == id) {
                             bringHostToFront()
+                            attachMirror()
                         }
                     }, 250)
                 }
@@ -264,12 +319,33 @@ class DesktopOverlayService : AccessibilityService(), SurfaceHolder.Callback {
     }
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
-        attachMirror()
+        if (!holder.surface.isValid) return
+        if (displayId < 0) {
+            createDesktopDisplay(holder.surface)
+            return
+        }
+        if (legacyDisplay) {
+            attachMirror()
+            return
+        }
+        val s = Privileged.service ?: return
+        Thread {
+            try {
+                s.setSurface(holder.surface)
+            } catch (_: Throwable) {
+            }
+        }.start()
     }
 
     override fun surfaceDestroyed(holder: SurfaceHolder) {
         DisplayMirror.release(layer)
         layer = null
+        if (!legacyDisplay && displayId >= 0) {
+            try {
+                Privileged.service?.setSurface(null)
+            } catch (_: Throwable) {
+            }
+        }
     }
 
     // --------------------------------------------------------------- input
