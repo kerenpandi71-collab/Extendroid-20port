@@ -37,7 +37,7 @@ class PopupManager(val context: Context) {
             if (popupWindows.isEmpty()) prefs.backgroundDim else 0f
         )
         newPopup.onSurfaceAvailable = { s ->
-            MediaCore.mInstance?.updateSurface(packageName, s)
+            MediaCore.mInstance?.setupVirtualDisplay(context, packageName, s, w, h)
         }
         newPopup.onSurfaceChanged = { s, w, h ->
             MediaCore.mInstance?.setupVirtualDisplay(context, packageName, s, w, h)

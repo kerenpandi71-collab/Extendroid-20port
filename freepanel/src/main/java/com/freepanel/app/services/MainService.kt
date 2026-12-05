@@ -71,7 +71,14 @@ class MainService : Service() {
             override fun mediaProjectionReady() {}
 
             override fun virtualDisplayReady(packageName: String, displayID: Int) {
-                svc?.launchAppOnDisplay(packageName, displayID)
+                val result = svc?.launchAppOnDisplay(packageName, displayID)
+                if (result != null && result.startsWith("Error")) {
+                    android.widget.Toast.makeText(
+                        applicationContext,
+                        "Launch failed: $result",
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
+                }
             }
 
             override fun appTaskToClear(packageName: String) {
