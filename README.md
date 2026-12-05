@@ -9,6 +9,14 @@ Terinspirasi dari [NarYuki/Dextop](https://github.com/NarYuki/Dextop).
 2. Karena display itu trusted dan punya dekorasi sistem, Android otomatis menjalankan activity `SECONDARY_HOME` (launcher secondary display bawaan) di sana. App juga memanggilnya ulang sebagai cadangan.
 3. Isi display digambar ke `SurfaceView` layar penuh (landscape). Sentuhan, mouse, dan keyboard di-inject ke display tersebut.
 
+## Metode Dextop (default, Android 11+)
+
+1. App meminta overlay display lewat `settings put global overlay_display_devices "WxH/dpi,should_show_system_decorations"`.
+2. Overlay display di-mirror ke `SurfaceView` dengan `IWindowManager.mirrorDisplay` (lewat Shizuku).
+3. `SurfaceView` itu ada di window overlay aksesibilitas layar penuh, yang menutupi window "Overlay #1" bawaan sistem. Layanan aksesibilitas diaktifkan otomatis lewat Shizuku.
+
+Mode virtual display langsung masih tersedia sebagai cadangan (matikan sakelar Metode Dextop).
+
 ## Fitur
 
 - Resolusi: sesuai layar, 1080p, 900p, 720p, atau kustom + pengaturan dpi

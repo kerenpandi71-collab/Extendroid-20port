@@ -53,4 +53,9 @@
     <string name="cd_keyboard">Keyboard</string>
     <string name="cd_exit">Tutup desktop</string>
     <string name="cd_collapse">Sembunyikan toolbar</string>
+    <string name="overlay_switch">Metode Dextop: overlay display + aksesibilitas (Android 11+)</string>
+    <string name="a11y_description">Menampilkan desktop Extendroid di atas layar dan meneruskan tombol keyboard ke desktop.</string>
+    <string name="a11y_failed">Layanan aksesibilitas tidak bisa diaktifkan. Aktifkan Extendroid Desktop di Setelan → Aksesibilitas, lalu coba lagi.</string>
+    <string name="overlay_failed">Overlay display tidak muncul.</string>
+    <string name="mirror_failed">Gagal me-mirror overlay display.</string>
 </resources>

@@ -279,4 +279,7 @@ class DesktopActivity : AppCompatActivity(), SurfaceHolder.Callback {
 object DesktopSession {
     @Volatile
     var displayId: Int = -1
+
+    @Volatile
+    var overlayDisplayId: Int = -1
 }

@@ -207,6 +207,13 @@
                     android:layout_marginTop="8dp" />
 
                 <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/overlaySwitch"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/overlay_switch" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/decorSwitch"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"

@@ -185,6 +185,11 @@ class MainActivity : AppCompatActivity() {
             override fun onNothingSelected(p: AdapterView<*>?) {}
         }
 
+        val overlay = findViewById<MaterialSwitch>(R.id.overlaySwitch)
+        overlay.isEnabled = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R
+        overlay.isChecked = prefs.useOverlay && overlay.isEnabled
+        overlay.setOnCheckedChangeListener { _, checked -> prefs.useOverlay = checked }
+
         val decor = findViewById<MaterialSwitch>(R.id.decorSwitch)
         decor.isChecked = prefs.systemDecorations
         decor.setOnCheckedChangeListener { _, checked -> prefs.systemDecorations = checked }
@@ -245,7 +250,36 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, R.string.shizuku_needed, Toast.LENGTH_LONG).show()
             return
         }
-        startActivity(Intent(this, DesktopActivity::class.java))
+        if (prefs.useOverlay && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            startOverlayDesktop()
+        } else {
+            startActivity(Intent(this, DesktopActivity::class.java))
+        }
+    }
+
+    private fun startOverlayDesktop() {
+        Privileged.withService { s ->
+            Thread {
+                if (DesktopOverlayService.instance == null) {
+                    try {
+                        s.exec(DesktopOverlayService.enableCommand(this))
+                    } catch (_: Throwable) {
+                    }
+                    for (i in 0 until 50) {
+                        if (DesktopOverlayService.instance != null) break
+                        android.os.SystemClock.sleep(100)
+                    }
+                }
+                runOnUiThread {
+                    val svc = DesktopOverlayService.instance
+                    if (svc == null) {
+                        Toast.makeText(this, R.string.a11y_failed, Toast.LENGTH_LONG).show()
+                    } else {
+                        svc.showDesktop()
+                    }
+                }
+            }.start()
+        }
     }
 
     companion object {
