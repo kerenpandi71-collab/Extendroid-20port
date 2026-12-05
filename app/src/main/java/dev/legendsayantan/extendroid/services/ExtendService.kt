@@ -30,9 +30,10 @@ import dev.legendsayantan.extendroid.echo.RemoteUnlocker
 import dev.legendsayantan.extendroid.echo.WebRTC
 import dev.legendsayantan.extendroid.lib.Logging
 import dev.legendsayantan.extendroid.lib.MediaCore
-import dev.legendsayantan.extendroid.ui.FloatingBall
+import dev.legendsayantan.extendroid.model.AppItem
 import dev.legendsayantan.extendroid.ui.OverlayMenu
 import dev.legendsayantan.extendroid.ui.PopupManager
+import dev.legendsayantan.extendroid.ui.SidePanel
 import org.webrtc.PeerConnection.IceConnectionState.*;
 import org.webrtc.VideoCapturer
 import rikka.shizuku.Shizuku
@@ -40,8 +41,9 @@ import rikka.shizuku.Shizuku
 
 class ExtendService : Service() {
     val prefs by lazy { Prefs(applicationContext) }
-    val ball by lazy { FloatingBall(this) }
+    val sidePanel by lazy { SidePanel(this) }
     val menu by lazy { OverlayMenu(this) }
+    val minimizedRatios = mutableMapOf<String, Float>()
     val popupManager by lazy { PopupManager(this) }
     val prefsChangedListener = { ctx: Context ->
         setupPrefsRelated()
@@ -165,7 +167,7 @@ class ExtendService : Service() {
     }
     private val menuOpenReceiver: BroadcastReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent?) {
-            menu.show()
+            if (prefs.floatingBall) sidePanel.openPanel()
         }
     }
 
@@ -218,19 +220,42 @@ class ExtendService : Service() {
     private fun setupPrefsRelated() {
         menu.collapseSeconds = prefs.collapseSeconds
         if (prefs.floatingBall) {
-            ball.show()
+            sidePanel.show()
         } else {
-            ball.hide()
+            sidePanel.hide()
         }
-        ball.setOnClickListener {
+        sidePanel.launchApp = { item ->
+            launchFreeform(item, 1.5f)
+        }
+        sidePanel.restoreApp = { pkg ->
+            launchFreeform(pkg, minimizedRatios[pkg] ?: 1.5f)
+            minimizedRatios.remove(pkg)
+        }
+        sidePanel.hasFreeform = { popupManager.hasPopup(it) }
+        sidePanel.openMainMenu = {
             menu.show()
-            ball.hide()
         }
-        menu.setClosedListener {
-            if (prefs.floatingBall) {
-                ball.show()
-            }
-        }
+        menu.setClosedListener { }
+    }
+
+    fun launchFreeform(item: AppItem, ratio: Float) {
+        val metrics = applicationContext.resources.displayMetrics
+        val w = (metrics.widthPixels * 0.45f).toInt()
+        val h = (w / ratio).toInt()
+        popupManager.createNew(item.packageName, w, h, Utils.getColorOf(item.image))
+    }
+
+    fun launchFreeform(pkg: String, ratio: Float) {
+        val metrics = applicationContext.resources.displayMetrics
+        val w = (metrics.widthPixels * 0.45f).toInt()
+        val h = (w / ratio).toInt()
+        popupManager.createNew(
+            pkg, w, h,
+            Utils.getColorOf(
+                sidePanel.installedApps.firstOrNull { it.packageName == pkg }?.image
+                    ?: return
+            )
+        )
     }
 
     private fun setupUI() {
@@ -267,7 +292,11 @@ class ExtendService : Service() {
             println(sendEvent(pkg, event))
         }
         popupManager.onPopupMinimize = { pkg, ratio ->
+            minimizedRatios[pkg] = ratio
             menu.startPreviewFor(pkg, ratio)
+        }
+        popupManager.onPopupsChanged = {
+            sidePanel.setRunningPackages(popupManager.runningPackages)
         }
         popupManager.onKeyEvent = { pkg, keyCode, action ->
             val r = svc?.dispatchKey(
@@ -300,7 +329,7 @@ class ExtendService : Service() {
         unregisterReceiver(menuOpenReceiver)
         prefs.unregisterConfigChangeListener(prefsChangedListener)
         svc = null
-        ball.hide()
+        sidePanel.hide()
         menu.hide()
         setupEchoCommand = { _, _, _ -> }
         super.onDestroy()

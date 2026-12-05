@@ -15,6 +15,9 @@
     <string name="backdrop_dim">Backdrop Dim</string>
     <string name="manage_tasks">Manage Tasks</string>
     <string name="app_logo">App logo</string>
+    <string name="open_menu">Open menu</string>
+    <string name="close">Close</string>
+    <string name="running">Running</string>
     <string name="tab_logo">Tab logo</string>
     <string name="signed_in_as">Currently signed in as %1$s</string>
     <string name="extendroid_echo">Extendroid Echo</string>

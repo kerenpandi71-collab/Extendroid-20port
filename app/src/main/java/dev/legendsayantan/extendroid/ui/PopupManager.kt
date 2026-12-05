@@ -14,6 +14,10 @@ class PopupManager(val context: Context) {
     private val popupWindows = linkedMapOf<String, PopupWindow>()
 
     var onPopupMinimize: (String, Float) -> Unit = { pkg, ratio -> }
+    var onPopupsChanged: () -> Unit = {}
+
+    val runningPackages: List<String>
+        get() = popupWindows.keys.toList()
     var onKeyEvent: (String, Int, Int) -> Unit = { pkg, kCode, action -> }
     var onMotionEvent: (String, MotionEvent) -> Unit = { pkg, event -> }
 
@@ -44,6 +48,7 @@ class PopupManager(val context: Context) {
         newPopup.onTouchEventCallback = { onMotionEvent(packageName, it) }
         newPopup.onDeleteRequest = { deletePopup(packageName, it) }
         popupWindows[packageName] = newPopup.show()
+        onPopupsChanged()
     }
 
     fun hasPopup(packageName: String): Boolean {
@@ -65,6 +70,7 @@ class PopupManager(val context: Context) {
         val pos = popupWindows.keys.indexOf(packageName)
         popupWindows.remove(packageName)
         if(pos==0) popupWindows.entries.firstOrNull()?.value?.addDim(prefs.backgroundDim)
+        onPopupsChanged()
     }
 
     enum class PopupDeleteReason {
