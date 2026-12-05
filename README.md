@@ -1,47 +1,34 @@
-# Extendroid
+# Extendroid Desktop
 
-Android Multi-Tasking Manager with desktop-like multi window support.
+Desktop virtual langsung di HP Android, memakai **launcher secondary display bawaan Android** (mis. Launcher3 `SecondaryDisplayLauncher` atau launcher desktop bawaan OEM).
+Terinspirasi dari [NarYuki/Dextop](https://github.com/NarYuki/Dextop).
 
-> In this `master` branch, everything was re-built from scratch. Visit the `legacy` branch for the old version.
+## Cara kerja
 
-## Requirements:
-- Android 10 or newer device
-- [Shizuku](https://shizuku.rikka.app/) access
-- Popup window permission on Xiaomi devices
+1. Lewat **Shizuku** (uid shell), app membuat *virtual display* dengan flag `TRUSTED` + `SHOULD_SHOW_SYSTEM_DECORATIONS`.
+2. Karena display itu trusted dan punya dekorasi sistem, Android otomatis menjalankan activity `SECONDARY_HOME` (launcher secondary display bawaan) di sana. App juga memanggilnya ulang sebagai cadangan.
+3. Isi display digambar ke `SurfaceView` layar penuh (landscape). Sentuhan, mouse, dan keyboard di-inject ke display tersebut.
 
-## Features:
-- [x] Launch and control any app in popup window
-- [x] Freely move/resize the app windows
-- [x] Minimise app windows but keep apps running
-- [x] Live preview to all minimised apps
-- [x] Keep apps active with screen off
-- [x] Access apps remotely with Extendroid Echo (beta)
+## Fitur
 
-## Usage:
-1. Download and Install the [APK file](https://github.com/legendsayantan/Extendroid/tree/master/app/release/app-release.apk) on your Android device.
-2. Open the app and finish the mentioned setups on the homepage.
-3. Start the control menu from one of these -
-   1. Notification
-   2. Floating Ball
-4. navigate to one of the following tabs and select app -
-   1. **☆** (Recent and Frequent Apps)
-   2. **＋** (All Installed Apps)
-5. The **Preview tab** should load and show your selected app. From here, you can perform the following actions -
-   1. **Click on the app preview** to open the app in popup window
-   2. **Long press on the app window** to fullscreen the app
-   3. **Click the ◇ button** to use the app within preview window.
-   4. **Long press the ◇ button** to close the app.
-6. You can perform the following gestures on a popup window -
-   1. **Drag the top handle** to move the window.
-   2. **Click on the top handle** to reveal/hide these options :
-      1. Minimise (return to preview tab)
-      2. Maximise
-      3. Back
-      4. Close
-   3. **Drag from bottom corners** to resize the app window to any size/ aspect ratio you like.
-7. While Preview Tab is selected, enter the three dots dropdown menu to turn your screen off with all apps active.
+- Resolusi: sesuai layar, 1080p, 900p, 720p, atau kustom + pengaturan dpi
+- Pilih launcher secondary display (otomatis atau yang terdeteksi di HP)
+- Tombol untuk mengaktifkan freeform & `force_desktop_mode_on_external_displays`
+- Toolbar desktop: Back, Home, buka aplikasi di desktop, keyboard, tutup desktop
+- Sentuhan langsung, mouse fisik, dan keyboard fisik/soft keyboard
+- Display tetap hidup saat app ditinggal, aplikasi di desktop terus berjalan
 
-## License
-This project is licensed under GNU General Public License v3.0.
+## Kebutuhan
 
-**Note** - You must not distribute this software, whether original or modified, to any platform without the reference to its original source code. Also, publishing to any app stores without permission is forbidden.
+- Android 10+ (dekorasi sistem & launcher otomatis paling andal di Android 13+)
+- [Shizuku](https://shizuku.rikka.app/) berjalan dan mengizinkan Extendroid Desktop
+
+## Build
+
+GitHub Actions membangun APK debug di setiap push (`.github/workflows/build.yml`). Ambil dari tab **Actions → artifact `ExtendroidDesktop-debug-apk`**.
+
+Lokal: `./gradlew :app:assembleDebug`
+
+## Lisensi
+
+GPL-3.0 (lihat `LICENSE.txt`). Berbasis dari Extendroid oleh legendsayantan.

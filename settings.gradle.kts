@@ -19,5 +19,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Extendroid"
+rootProject.name = "ExtendroidDesktop"
 include(":app")
