@@ -48,6 +48,7 @@ class DesktopOverlayService : AccessibilityService(), SurfaceHolder.Callback {
 
     private val main = Handler(Looper.getMainLooper())
     private var root: View? = null
+    private var hostWindowParams: WindowManager.LayoutParams? = null
     private var surfaceView: DesktopSurfaceView? = null
     private var status: TextView? = null
     private var layer: SurfaceControl? = null
@@ -115,17 +116,39 @@ class DesktopOverlayService : AccessibilityService(), SurfaceHolder.Callback {
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                     WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
                     WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or
                     WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
-            PixelFormat.TRANSLUCENT
+            PixelFormat.OPAQUE
         )
         lp.screenOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         lp.layoutInDisplayCutoutMode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
             WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         else WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        hostWindowParams = lp
         (getSystemService(WINDOW_SERVICE) as WindowManager).addView(v, lp)
         root = v
         createOverlayDisplay(prefs.systemDecorations, prefs.homeComponent)
+    }
+
+    /**
+     * Re-add the accessibility host after Android creates its TYPE_OVERLAY window.
+     * This moves the host to the top of the accessibility-overlay window order on
+     * ROMs that otherwise leave the newly-created mini display window visible.
+     */
+    private fun bringHostToFront() {
+        val host = root ?: return
+        val params = hostWindowParams ?: return
+        val wm = getSystemService(WINDOW_SERVICE) as WindowManager
+        try {
+            wm.removeViewImmediate(host)
+        } catch (_: Throwable) {
+        }
+        try {
+            wm.addView(host, params)
+        } catch (_: Throwable) {
+            // If the view was already attached, keep the existing host alive.
+        }
     }
 
     fun stopDesktop() {
@@ -138,6 +161,7 @@ class DesktopOverlayService : AccessibilityService(), SurfaceHolder.Callback {
             }
         }
         root = null
+        hostWindowParams = null
         surfaceView = null
         val hadDisplay = displayId >= 0
         displayId = -1
@@ -197,7 +221,14 @@ class DesktopOverlayService : AccessibilityService(), SurfaceHolder.Callback {
                     }
                     displayId = id
                     DesktopSession.overlayDisplayId = id
-                    attachMirror()
+                    // The system creates its mini-window after the overlay display
+                    // setting is applied. Re-add our Accessibility Overlay afterwards
+                    // so it is the topmost accessibility window on affected ROMs.
+                    main.postDelayed({
+                        if (root != null && displayId == id) {
+                            bringHostToFront()
+                        }
+                    }, 250)
                 }
                 if (id >= 0) {
                     s.exec("wm set-display-ime-policy $id local")
