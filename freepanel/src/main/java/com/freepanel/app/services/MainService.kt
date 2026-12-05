@@ -112,8 +112,8 @@ class MainService : Service() {
         } else {
             sidePanel.hide()
         }
-        sidePanel.launchApp = { item ->
-            launchFreeform(item.packageName, 1.5f, item.image)
+        sidePanel.launchApp = { pkg ->
+            launchFreeform(pkg, 1.5f)
         }
         sidePanel.restoreApp = { pkg ->
             launchFreeform(pkg, minimizedRatios[pkg] ?: 1.5f)
