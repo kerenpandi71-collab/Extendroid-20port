@@ -73,6 +73,12 @@ class PopupManager(val context: Context) {
         onPopupsChanged()
     }
 
+    fun removeAll() {
+        popupWindows.keys.toList().forEach { pkg ->
+            deletePopup(pkg, PopupDeleteReason.TERMINATE)
+        }
+    }
+
     enum class PopupDeleteReason {
         MINIMIZE,
         MAXIMIZE,

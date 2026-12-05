@@ -92,6 +92,12 @@ class MainService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP_PANEL) {
+            sidePanel.hide()
+            popupManager.removeAll()
+            stopSelf()
+            return START_NOT_STICKY
+        }
         bindPrivilegedService()
         return START_STICKY
     }
@@ -156,11 +162,21 @@ class MainService : Service() {
         popupManager.createNew(pkg, w, h, Utils.getColorOf(drawable))
     }
 
+    private var injectErrorShown = false
+
     fun sendEvent(pkg: String, event: MotionEvent) {
-        svc?.dispatch(
+        val result = svc?.dispatch(
             event,
             MediaCore.mInstance?.virtualDisplays?.get(pkg)?.display?.displayId ?: -1
         )
+        if (!injectErrorShown && result != null && result.startsWith("Error")) {
+            injectErrorShown = true
+            android.widget.Toast.makeText(
+                applicationContext,
+                "Touch injection failed: $result",
+                android.widget.Toast.LENGTH_LONG
+            ).show()
+        }
     }
 
     override fun onDestroy() {
@@ -176,12 +192,19 @@ class MainService : Service() {
         var svc: IPanelService? = null
 
         private const val SERVICE_CHANNEL = "FreePanel_Service"
+        const val ACTION_STOP_PANEL = "com.freepanel.app.action.STOP_PANEL"
 
         fun Context.createNoti(): Notification {
             val pendingIntent = PendingIntent.getActivity(
                 this,
                 0,
                 Intent(this, MainActivity::class.java),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val stopIntent = PendingIntent.getService(
+                this,
+                1,
+                Intent(this, MainService::class.java).setAction(ACTION_STOP_PANEL),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             val notiMan = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
@@ -198,6 +221,13 @@ class MainService : Service() {
                 .setContentTitle("FreePanel is running")
                 .setSmallIcon(R.drawable.logo)
                 .setContentIntent(pendingIntent)
+                .addAction(
+                    Notification.Action.Builder(
+                        null,
+                        "Close panel",
+                        stopIntent
+                    ).build()
+                )
                 .build()
         }
 

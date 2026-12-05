@@ -336,8 +336,10 @@ class PopupWindow(
         }
         // Helper to clamp to your minimums
         fun coerceSizes(context: Context,width: Int, height: Int): Pair<Int, Int> {
-            val w = width.coerceAtLeast(getLimit(context).toInt())
-            val h = height.coerceAtLeast(getLimit(context).toInt())
+            val limit = getLimit(context).toInt()
+            val metrics = context.resources.displayMetrics
+            val w = width.coerceIn(limit, metrics.widthPixels)
+            val h = height.coerceIn(limit, metrics.heightPixels)
             return w to h
         }
 
