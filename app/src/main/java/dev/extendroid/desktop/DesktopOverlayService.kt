@@ -6,6 +6,7 @@ import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.PixelFormat
+import android.graphics.Point
 import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Handler
@@ -16,6 +17,7 @@ import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.SurfaceControl
+import android.view.SurfaceControlViewHost
 import android.view.SurfaceHolder
 import android.view.View
 import android.view.WindowManager
@@ -49,6 +51,18 @@ class DesktopOverlayService : AccessibilityService(), SurfaceHolder.Callback {
     private val main = Handler(Looper.getMainLooper())
     private var root: View? = null
     private var hostWindowParams: WindowManager.LayoutParams? = null
+    private data class HostedAccessibilityOverlay(
+        val host: SurfaceControlViewHost,
+        val surface: SurfaceControlViewHost.SurfacePackage,
+        var placed: Boolean = false
+    )
+    private var hostedOverlay: HostedAccessibilityOverlay? = null
+    private val attachHandler = Handler(Looper.getMainLooper())
+    private val attachWithResult by lazy {
+        AccessibilityService::class.java.methods.firstOrNull {
+            it.name == "attachAccessibilityOverlayToDisplay" && it.parameterTypes.size == 4
+        }
+    }
     private var surfaceView: DesktopSurfaceView? = null
     private var status: TextView? = null
     private var layer: SurfaceControl? = null
@@ -125,39 +139,136 @@ class DesktopOverlayService : AccessibilityService(), SurfaceHolder.Callback {
         lp.layoutInDisplayCutoutMode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
             WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         else WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-        hostWindowParams = lp
-        (getSystemService(WINDOW_SERVICE) as WindowManager).addView(v, lp)
         root = v
+        if (Build.VERSION.SDK_INT >= 34) {
+            // Use the same display-level Accessibility Overlay container as Dextop.
+            // WindowManager.addView(TYPE_ACCESSIBILITY_OVERLAY) can remain below
+            // Android's OverlayDisplayWindow/system-decoration layer on some ROMs.
+            attachToAccessibilityDisplay(v)
+        } else {
+            hostWindowParams = lp
+            (getSystemService(WINDOW_SERVICE) as WindowManager).addView(v, lp)
+        }
         createOverlayDisplay(prefs.systemDecorations, prefs.homeComponent)
     }
 
     /**
-     * Re-add the accessibility host after Android creates its TYPE_OVERLAY window.
-     * This moves the host to the top of the accessibility-overlay window order on
-     * ROMs that otherwise leave the newly-created mini display window visible.
+     * Attach the host SurfacePackage to Android's dedicated accessibility-overlay
+     * container on the built-in display. This container is above system decorations,
+     * unlike a normal WindowManager TYPE_ACCESSIBILITY_OVERLAY window on some ROMs.
      */
+    private fun attachToAccessibilityDisplay(view: View) {
+        val dm = getSystemService(DisplayManager::class.java)
+        val display = dm.getDisplay(android.view.Display.DEFAULT_DISPLAY) ?: run {
+            status?.text = "Built-in display unavailable"
+            return
+        }
+        val size = Point()
+        display.getRealSize(size)
+        val width = size.x.coerceAtLeast(1)
+        val height = size.y.coerceAtLeast(1)
+        val host = SurfaceControlViewHost(this, display, android.os.Binder())
+        try {
+            host.setView(view, width, height)
+            val surface = requireNotNull(host.surfacePackage) { "Accessibility host surface unavailable" }
+            val overlay = HostedAccessibilityOverlay(host, surface)
+            hostedOverlay = overlay
+            attachHostedOverlay(overlay, 0)
+        } catch (failure: Throwable) {
+            hostedOverlay = null
+            runCatching { host.release() }
+            status?.text = "Accessibility overlay attach failed: ${failure.message}"
+        }
+    }
+
+    private fun attachHostedOverlay(overlay: HostedAccessibilityOverlay, attempt: Int) {
+        if (hostedOverlay !== overlay || overlay.placed || !overlay.surface.surfaceControl.isValid) return
+        val answered = java.util.concurrent.atomic.AtomicBoolean(false)
+
+        fun finish(result: Int?) {
+            if (!answered.compareAndSet(false, true) || hostedOverlay !== overlay) return
+            if (result == 0) {
+                overlay.placed = true
+                root?.invalidate()
+                return
+            }
+            if (attempt < 7) {
+                attachHandler.postDelayed(
+                    { attachHostedOverlay(overlay, attempt + 1) },
+                    (50L shl attempt).coerceAtMost(1_000L)
+                )
+            } else if (result != null) {
+                status?.text = "Accessibility overlay attach rejected: $result"
+            }
+        }
+
+        try {
+            val callbackMethod = attachWithResult
+            if (callbackMethod != null) {
+                callbackMethod.invoke(
+                    this,
+                    android.view.Display.DEFAULT_DISPLAY,
+                    overlay.surface.surfaceControl,
+                    java.util.concurrent.Executor { attachHandler.post(it) },
+                    java.util.function.IntConsumer { result -> finish(result) }
+                )
+                attachHandler.postDelayed({ finish(null) }, 750L)
+            } else {
+                val attachMethod = AccessibilityService::class.java.getMethod(
+                    "attachAccessibilityOverlayToDisplay",
+                    Int::class.javaPrimitiveType,
+                    SurfaceControl::class.java
+                )
+                attachMethod.invoke(this, android.view.Display.DEFAULT_DISPLAY, overlay.surface.surfaceControl)
+                val transaction = SurfaceControl.Transaction()
+                transaction.setLayer(overlay.surface.surfaceControl, 1)
+                    .setPosition(overlay.surface.surfaceControl, 0f, 0f)
+                    .setVisibility(overlay.surface.surfaceControl, true)
+                transaction.apply()
+                finish(0)
+            }
+        } catch (failure: Throwable) {
+            finish(1)
+            if (attempt >= 7) {
+                status?.text = "Accessibility overlay attach failed: ${failure.cause?.message ?: failure.message}"
+            }
+        }
+    }
+
     private fun bringHostToFront() {
+        val hosted = hostedOverlay
+        if (hosted != null) {
+            if (!hosted.placed) attachHostedOverlay(hosted, 0)
+            else {
+                runCatching {
+                    val transaction = SurfaceControl.Transaction()
+                    transaction.setLayer(hosted.surface.surfaceControl, 1).apply()
+                }
+            }
+            return
+        }
         val host = root ?: return
         val params = hostWindowParams ?: return
         val wm = getSystemService(WINDOW_SERVICE) as WindowManager
-        try {
-            wm.removeViewImmediate(host)
-        } catch (_: Throwable) {
-        }
-        try {
-            wm.addView(host, params)
-        } catch (_: Throwable) {
-            // If the view was already attached, keep the existing host alive.
-        }
+        runCatching { wm.removeViewImmediate(host) }
+        runCatching { wm.addView(host, params) }
     }
 
     fun stopDesktop() {
         DisplayMirror.release(layer)
         layer = null
-        root?.let {
-            try {
-                (getSystemService(WINDOW_SERVICE) as WindowManager).removeView(it)
-            } catch (_: Throwable) {
+        hostedOverlay?.let { overlay ->
+            runCatching {
+                val transaction = SurfaceControl.Transaction()
+                transaction.reparent(overlay.surface.surfaceControl, null).apply()
+            }
+            runCatching { overlay.host.release() }
+            runCatching { overlay.surface.release() }
+        }
+        hostedOverlay = null
+        if (hostWindowParams != null) {
+            root?.let {
+                runCatching { (getSystemService(WINDOW_SERVICE) as WindowManager).removeViewImmediate(it) }
             }
         }
         root = null
