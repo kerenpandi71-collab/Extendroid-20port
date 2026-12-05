@@ -6,6 +6,7 @@ import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.os.Build
 import android.os.IBinder
+import android.os.SystemClock
 import android.view.InputEvent
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -112,11 +113,35 @@ class DesktopService : IDesktopService.Stub {
     }
 
     override fun releaseDisplay() {
+        val id = display?.display?.displayId ?: return
+        // Remove the tasks and decorations hosted on the display before the display
+        // itself disappears, otherwise WM Shell can relayout a caption window for a
+        // task whose display is already gone (SystemUI NPE on the wmshell thread).
+        evacuateDisplay(id)
         try {
             display?.release()
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            lastErr = t.stackTraceToString()
         }
         display = null
+    }
+
+    private fun evacuateDisplay(id: Int) {
+        try {
+            val atm = serviceInterface("activity_task", "android.app.IActivityTaskManager\$Stub")
+            atm.javaClass.getMethod(
+                "removeRootTasksWithDisplayIds", IntArray::class.java
+            ).invoke(atm, intArrayOf(id))
+        } catch (_: Throwable) {
+        }
+        try {
+            val wm = serviceInterface("window", "android.view.IWindowManager\$Stub")
+            wm.javaClass.getMethod(
+                "setShouldShowSystemDecors", Int::class.javaPrimitiveType, Boolean::class.javaPrimitiveType
+            ).invoke(wm, id, false)
+        } catch (_: Throwable) {
+        }
+        SystemClock.sleep(300)
     }
 
     override fun getDisplayId(): Int = display?.display?.displayId ?: -1
