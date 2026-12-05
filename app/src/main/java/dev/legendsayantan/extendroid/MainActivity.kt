@@ -1,288 +1,192 @@
 package dev.legendsayantan.extendroid
 
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
+import android.net.Uri
 import android.os.Bundle
 import android.view.View
-import android.view.WindowManager
-import android.widget.ImageView
-import android.widget.LinearLayout
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
+import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
-import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.res.ResourcesCompat
-import androidx.core.net.toUri
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.isVisible
-import com.google.android.material.card.MaterialCardView
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.materialswitch.MaterialSwitch
-import com.google.firebase.Firebase
-import com.google.firebase.appcheck.appCheck
-import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.initialize
-import com.google.firebase.messaging.FirebaseMessaging
-import dev.legendsayantan.extendroid.Utils.Companion.isShizukuAllowed
-import dev.legendsayantan.extendroid.Utils.Companion.isShizukuSetup
-import dev.legendsayantan.extendroid.Utils.Companion.miuiRequirements
-import dev.legendsayantan.extendroid.echo.EchoNetworkUtils
-import dev.legendsayantan.extendroid.lib.Logging
-import dev.legendsayantan.extendroid.lib.MediaCore
-import dev.legendsayantan.extendroid.lib.MediaCore.Companion.requestMediaProjection
-import dev.legendsayantan.extendroid.services.ExtendService
-import dev.legendsayantan.extendroid.services.ExtendService.Companion.svcIntent
-import org.lsposed.hiddenapibypass.HiddenApiBypass
+import com.google.android.material.slider.Slider
 import rikka.shizuku.Shizuku
-import java.util.*
-import kotlin.concurrent.timerTask
+import java.util.concurrent.Executors
 
 class MainActivity : AppCompatActivity() {
-    val prefs by lazy { Prefs(applicationContext) }
-    val logging by lazy { Logging(applicationContext) }
-    var onPauseTask = {}
+
+    private lateinit var prefs: Prefs
+    private lateinit var tvShizuku: TextView
+    private lateinit var btnShizuku: MaterialButton
+    private lateinit var btnStart: MaterialButton
+    private lateinit var tvLauncherHint: TextView
+    private val io = Executors.newSingleThreadExecutor()
+
+    private val scales = intArrayOf(100, 85, 75, 60, 50)
+
+    private val binderReceived = Shizuku.OnBinderReceivedListener { runOnUiThread { refresh() } }
+    private val binderDead = Shizuku.OnBinderDeadListener { runOnUiThread { refresh() } }
+    private val permissionResult = Shizuku.OnRequestPermissionResultListener { _, _ ->
+        runOnUiThread { refresh() }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        HiddenApiBypass.addHiddenApiExemptions("");
-        enableEdgeToEdge()
         setContentView(R.layout.activity_main)
+        prefs = Prefs(this)
 
-        Firebase.initialize(context = this)
-        Firebase.appCheck.installAppCheckProviderFactory(
-            PlayIntegrityAppCheckProviderFactory.getInstance(),
-        )
-        FirebaseMessaging.getInstance().isAutoInitEnabled = false
+        tvShizuku = findViewById(R.id.tvShizuku)
+        btnShizuku = findViewById(R.id.btnShizuku)
+        btnStart = findViewById(R.id.btnStart)
+        tvLauncherHint = findViewById(R.id.tvLauncherHint)
 
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { v, insets ->
-            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
-            insets
+        Shizuku.addBinderReceivedListenerSticky(binderReceived)
+        Shizuku.addBinderDeadListener(binderDead)
+        Shizuku.addRequestPermissionResultListener(permissionResult)
+
+        setupResolution()
+        setupDpi()
+        setupLauncher()
+        setupSwitches()
+
+        btnStart.setOnClickListener {
+            startActivity(Intent(this, DesktopActivity::class.java))
         }
-        prefs.registerConfigChangeListener {
-            handleSections()
+        findViewById<MaterialButton>(R.id.btnRestore).setOnClickListener {
+            if (!Privileged.isReady(this)) {
+                toast("Shizuku belum siap")
+                return@setOnClickListener
+            }
+            io.execute {
+                val log = SystemTweaks.restoreGlobals(prefs)
+                runOnUiThread {
+                    toast(if (log.isEmpty()) "Tidak ada pengaturan yang perlu dipulihkan" else "Pengaturan sistem dipulihkan")
+                }
+            }
         }
-        refreshRate = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            display
-        } else {
-            (getSystemService(WINDOW_SERVICE) as WindowManager).defaultDisplay;
-        }.refreshRate.toInt()
-    }
-
-    override fun onPause() {
-        super.onPause()
-        onPauseTask()
     }
 
     override fun onResume() {
         super.onResume()
-        initialiseSetupMenu()
-        handleSections()
-        initialiseConfigure()
-        initialiseBottomBar()
-        startForegroundService()
+        refresh()
     }
 
-    private fun initialiseSetupMenu() {
-        val setupImage = findViewById<ImageView>(R.id.setupShizukuImage)
-        val allowImage = findViewById<ImageView>(R.id.allowShizukuImage)
+    override fun onDestroy() {
+        Shizuku.removeBinderReceivedListener(binderReceived)
+        Shizuku.removeBinderDeadListener(binderDead)
+        Shizuku.removeRequestPermissionResultListener(permissionResult)
+        io.shutdown()
+        super.onDestroy()
+    }
 
-
-        if (isShizukuSetup()) {
-            setupImage.setImageDrawable(
-                ResourcesCompat.getDrawable(
-                    resources,
-                    R.drawable.round_done_24,
-                    null
-                )
-            )
-            if (isShizukuAllowed()) {
-                allowImage.setImageDrawable(
-                    ResourcesCompat.getDrawable(
-                        resources,
-                        R.drawable.round_done_24,
-                        null
-                    )
-                )
-            } else {
-                allowImage.setOnClickListener {
-                    Shizuku.addRequestPermissionResultListener { _: Int, i1: Int ->
-                        if (i1 == PackageManager.PERMISSION_GRANTED) {
-                            initialiseSetupMenu()
-                        }
-                    }
-                    Shizuku.requestPermission(0)
+    private fun refresh() {
+        val state = Privileged.state(this)
+        btnStart.isEnabled = state == Privileged.State.READY
+        when (state) {
+            Privileged.State.NOT_INSTALLED -> {
+                tvShizuku.text = "Shizuku belum terpasang. Pasang Shizuku lalu jalankan lewat Wireless debugging."
+                btnShizuku.visibility = View.VISIBLE
+                btnShizuku.text = "Unduh Shizuku"
+                btnShizuku.setOnClickListener {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://shizuku.rikka.app/download/")))
                 }
             }
+            Privileged.State.NOT_RUNNING -> {
+                tvShizuku.text = "Shizuku terpasang tapi belum berjalan. Buka Shizuku dan tekan Start."
+                btnShizuku.visibility = View.VISIBLE
+                btnShizuku.text = "Buka Shizuku"
+                btnShizuku.setOnClickListener {
+                    packageManager.getLaunchIntentForPackage(Privileged.SHIZUKU_PACKAGE)?.let { startActivity(it) }
+                }
+            }
+            Privileged.State.NO_PERMISSION -> {
+                tvShizuku.text = "Shizuku berjalan. Izinkan Extendroid Desktop memakainya."
+                btnShizuku.visibility = View.VISIBLE
+                btnShizuku.text = "Beri izin"
+                btnShizuku.setOnClickListener { Shizuku.requestPermission(REQUEST_SHIZUKU) }
+            }
+            Privileged.State.READY -> {
+                val mode = when (Privileged.serverUid()) {
+                    0 -> "root (jika display ditolak, jalankan Shizuku lewat Wireless debugging)"
+                    2000 -> "ADB / shell"
+                    else -> "aktif"
+                }
+                tvShizuku.text = "Siap. Shizuku: $mode"
+                btnShizuku.visibility = View.GONE
+            }
+        }
+    }
+
+    private fun setupResolution() {
+        val spinner = findViewById<Spinner>(R.id.spScale)
+        val labels = scales.map { if (it == 100) "Native layar HP (100%)" else "$it% dari layar HP" }
+        spinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, labels)
+        spinner.setSelection(scales.indexOf(prefs.scalePercent).coerceAtLeast(0))
+        spinner.onItemSelectedListener = simpleListener { prefs.scalePercent = scales[it] }
+    }
+
+    private fun setupDpi() {
+        val slider = findViewById<Slider>(R.id.sliderDpi)
+        val label = findViewById<TextView>(R.id.tvDpi)
+        val start = ((prefs.dpi.coerceIn(120, 480) / 10) * 10).toFloat()
+        slider.value = start
+        label.text = "Kepadatan (DPI): ${start.toInt()}  ·  kecil = lebih luas"
+        slider.addOnChangeListener { _, value, _ ->
+            prefs.dpi = value.toInt()
+            label.text = "Kepadatan (DPI): ${value.toInt()}  ·  kecil = lebih luas"
+        }
+    }
+
+    private fun setupLauncher() {
+        val spinner = findViewById<Spinner>(R.id.spLauncher)
+        val homes = SystemTweaks.secondaryHomes(this)
+        val defaultPkg = SystemTweaks.defaultHomePackage(this)
+        val options = listOf(SystemTweaks.LauncherOption(null, "Bawaan HP (${defaultPkg ?: "otomatis"})")) + homes
+        spinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, options.map { it.label })
+        val current = options.indexOfFirst { it.component?.flattenToString() == prefs.launcher }
+        spinner.setSelection(current.coerceAtLeast(0))
+        spinner.onItemSelectedListener = simpleListener {
+            prefs.launcher = options[it].component?.flattenToString() ?: ""
+            updateLauncherHint()
+        }
+        updateLauncherHint()
+    }
+
+    private fun updateLauncherHint() {
+        val resolved = SystemTweaks.resolveLauncher(this, prefs)
+        tvLauncherHint.text = if (resolved == null) {
+            "Tidak ada launcher dengan dukungan secondary display. Android akan memakai launcher sistemnya."
         } else {
-            setupImage.setOnClickListener {
-                val intent =
-                    packageManager.getLaunchIntentForPackage(getString(R.string.package_shizuku))
-                        ?: Intent(Intent.ACTION_VIEW).apply {
-                            setData(getString(R.string.url_shizuku).toUri())
-                        }
-                startActivity(intent)
-            }
+            "Dipakai: ${resolved.flattenToShortString()}"
         }
     }
 
-    private fun handleSections() {
-
-        val setupCard = findViewById<MaterialCardView>(R.id.cardSetup)
-        val configCard = findViewById<MaterialCardView>(R.id.cardConfigure)
-        val setupHeader = findViewById<MaterialCardView>(R.id.headerSetup)
-        val configHeader = findViewById<MaterialCardView>(R.id.headerConfigure)
-        val configBlocker = findViewById<LinearLayout>(R.id.configBlocker)
-        val ready = isShizukuSetup() && isShizukuAllowed()
-
-        setupCard.isEnabled = !ready
-        configCard.isEnabled = ready
-        configBlocker.isVisible = !ready
-        setupCard.alpha = if (ready) 0.6f else 1f
-        setupHeader.alpha = if (ready) 0.6f else 1f
-        configCard.alpha = if (ready) 1f else 0.6f
-        configHeader.alpha = if (ready) 1f else 0.6f
-    }
-
-
-    private fun initialiseConfigure() {
-        val floatingBall = findViewById<MaterialSwitch>(R.id.floatingBall)
-        val tasksRow = findViewById<LinearLayout>(R.id.tasksRow)
-        val workspaceRow = findViewById<LinearLayout>(R.id.workspaceRow)
-
-        floatingBall.isChecked = prefs.floatingBall
-
-        floatingBall.setOnCheckedChangeListener { _, checked ->
-            prefs.floatingBall = checked
+    private fun setupSwitches() {
+        findViewById<MaterialSwitch>(R.id.swDesktopMode).apply {
+            isChecked = prefs.desktopMode
+            setOnCheckedChangeListener { _, v -> prefs.desktopMode = v }
         }
-        tasksRow.setOnClickListener {
-            //TODO: implement tasks
+        findViewById<MaterialSwitch>(R.id.swIme).apply {
+            isChecked = prefs.imeOnDesktop
+            setOnCheckedChangeListener { _, v -> prefs.imeOnDesktop = v }
         }
-        workspaceRow.setOnClickListener {
-            Utils.showWorkspaceNameDialog(this) { name ->
-                val intent = Intent(this, WorkspaceActivity::class.java).apply {
-                    putExtra(WorkspaceActivity.EXTRA_WORKSPACE_NAME, name)
-                }
-                startActivity(intent)
-            }
+        findViewById<MaterialSwitch>(R.id.swRestore).apply {
+            isChecked = prefs.restoreOnExit
+            setOnCheckedChangeListener { _, v -> prefs.restoreOnExit = v }
         }
     }
 
-    fun initialiseBottomBar() {
-        val echoBtn = findViewById<MaterialCardView>(R.id.echoBtn)
-        val echoTxt = findViewById<TextView>(R.id.echoTxt)
-        val logBtn = findViewById<MaterialCardView>(R.id.logBtn)
-        val stopBtn = findViewById<ImageView>(R.id.stopBtn)
-
-        val openEcho = {
-            val intent = Intent(this@MainActivity, EchoActivity::class.java)
-            startActivity(intent)
-        }
-        echoBtn.setOnClickListener {
-            if (prefs.disclaimerTextShown) {
-                openEcho()
-            } else {
-                Toast.makeText(applicationContext, "Please wait...", Toast.LENGTH_SHORT).show()
-                Utils.showInfoDialog(this@MainActivity, "Disclaimer",
-                    "${getString(R.string.agreed_to_tos)} ${getString(R.string.url_homepage_web)}/tos"
-                ) {
-                    prefs.disclaimerTextShown = true
-                    runOnUiThread {
-                        openEcho()
-                    }
-                }
-            }
-
-        }
-        echoBtn.isEnabled = Utils.isSafeForUI(this)
-        echoBtn.alpha = if (Utils.isSafeForUI(this)) 1f else 0.6f
-        if (ExtendService.svc == null) {
-            stopBtn.visibility = View.GONE
-        } else {
-            stopBtn.visibility = View.VISIBLE
-            stopBtn.setOnClickListener {
-                try {
-                    stopService(svcIntent)
-                } catch (_: Exception) { }
-                onPauseTask = {
-                    finishAffinity()
-                    onDestroy()
-                }
-                Toast.makeText(
-                    applicationContext,
-                    "Stopping services, press back to restart the app.",
-                    Toast.LENGTH_LONG
-                ).show()
-                initialiseSetupMenu()
-                handleSections()
-                initialiseConfigure()
-                initialiseBottomBar()
-            }
-        }
-        echoTxt.isSelected = true
-        echoTxt.text =
-            if (FirebaseAuth.getInstance().currentUser != null && prefs.fcmSent && ExtendService.svc != null) {
-                EchoNetworkUtils.trySyncBoostersWithServer(applicationContext)
-                "Echo Boosters : ${String.format("%.2f", prefs.balance)}"
-            } else {
-                getString(R.string.extendroid_echo)
-            }
-
-        logBtn.setOnClickListener {
-            startActivity(Intent(applicationContext, LogsActivity::class.java))
-        }
+    private fun simpleListener(onPick: (Int) -> Unit) = object : AdapterView.OnItemSelectedListener {
+        override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) = onPick(position)
+        override fun onNothingSelected(parent: AdapterView<*>?) = Unit
     }
 
-    private fun startForegroundService() {
-        if (!isShizukuSetup() || !isShizukuAllowed()) return
-        if (ExtendService.svc != null) return
-        if (!prefs.allowedMiuiPerms) {
-            miuiRequirements()
-            prefs.allowedMiuiPerms = true
-        }
-        svcIntent = Intent(applicationContext, ExtendService::class.java)
-        startForegroundService(svcIntent)
-        val projectionScheduler = Timer()
-        projectionScheduler.schedule(timerTask {
-            if(ExtendService.svc!=null){
-                requestMediaProjection()
-                this.cancel()
-                projectionScheduler.cancel()
-            }
-        },500,500)
-        if (intent.action == ACTION_AUTOSTART || intent.hasExtra(EXTRA_AUTOSTART)) {
-            val closeTimer = Timer()
-            closeTimer.schedule(timerTask {
-                if (ExtendService.svc != null && MediaCore.mInstance?.projection != null) {
-                    this.cancel()
-                    closeTimer.cancel()
-                    finishAffinity()
-                }
-            }, 500, 500)
-        }
+    private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+
+    private companion object {
+        const val REQUEST_SHIZUKU = 42
     }
-
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        try {
-            MediaCore.onMediaProjectionResult(requestCode, resultCode, data)
-        }catch (e: Exception){
-
-        }
-    }
-
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        this.intent = intent
-    }
-
-
-    companion object {
-        var refreshRate : Int = 60
-        const val ACTION_AUTOSTART = "dev.legendsayantan.extendroid.action.autostart"
-        const val EXTRA_AUTOSTART = "dev.legendsayantan.extendroid.extra.autostart"
-    }
-
 }

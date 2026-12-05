@@ -1,343 +1,165 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout
-    xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    xmlns:tools="http://schemas.android.com/tools"
-    android:id="@+id/main"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:animateLayoutChanges="true"
-    android:background="?attr/colorOnBackground"
-    tools:context=".MainActivity">
+    android:fitsSystemWindows="true">
 
     <LinearLayout
-        android:id="@+id/linearLayout"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:animateLayoutChanges="true"
-        android:gravity="bottom|center"
-        android:orientation="horizontal"
-        app:layout_constraintBottom_toTopOf="@+id/cardSetup"
-        app:layout_constraintTop_toTopOf="parent">
-
-        <ImageView
-            android:layout_width="75dp"
-            android:layout_height="75dp"
-            android:src="@drawable/logo" />
+        android:orientation="vertical"
+        android:padding="20dp">
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="10dp"
-            android:layout_marginBottom="3dp"
             android:text="@string/app_name"
-            android:textSize="40sp"
-            android:textStyle="bold" />
-    </LinearLayout>
-
-
-
-    <com.google.android.material.card.MaterialCardView
-        android:id="@+id/cardSetup"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginHorizontal="25dp"
-        android:layout_marginVertical="40dp"
-        android:animateLayoutChanges="true"
-        app:cardBackgroundColor="?attr/colorOnBackground"
-        app:cardCornerRadius="25dp"
-        app:layout_constraintBottom_toTopOf="@id/cardConfigure"
-        app:strokeColor="?attr/colorOnSecondary"
-        app:strokeWidth="3dp">
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:paddingHorizontal="25dp"
-            android:paddingVertical="20dp">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/setup_shizuku"
-                    android:textSize="20sp" />
-
-                <ImageView
-                    android:id="@+id/setupShizukuImage"
-                    android:layout_width="50dp"
-                    android:layout_height="50dp"
-                    android:src="@drawable/rounded_arrow_circle_right_24"
-                    app:tint="?attr/colorOnSecondary" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:gravity="center"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/permissions"
-                    android:textSize="20sp" />
-
-                <ImageView
-                    android:id="@+id/allowShizukuImage"
-                    android:layout_width="50dp"
-                    android:layout_height="50dp"
-                    android:src="@drawable/rounded_arrow_circle_right_24"
-                    app:tint="?attr/colorOnSecondary" />
-            </LinearLayout>
-        </LinearLayout>
-    </com.google.android.material.card.MaterialCardView>
-
-    <LinearLayout
-        android:layout_width="90sp"
-        android:layout_height="7dp"
-        android:layout_marginStart="27dp"
-        android:background="?attr/colorOnBackground"
-        app:layout_constraintBottom_toTopOf="@+id/cardSetup"
-        app:layout_constraintStart_toStartOf="@+id/cardSetup"
-        app:layout_constraintTop_toTopOf="@+id/cardSetup" />
-
-    <com.google.android.material.card.MaterialCardView
-        android:id="@+id/headerSetup"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="25dp"
-        android:animateLayoutChanges="true"
-        android:elevation="0dp"
-        app:cardBackgroundColor="?attr/colorPrimary"
-        app:cardCornerRadius="25dp"
-        app:layout_constraintBottom_toTopOf="@+id/cardSetup"
-        app:layout_constraintStart_toStartOf="@+id/cardSetup"
-        app:layout_constraintTop_toTopOf="@+id/cardSetup"
-        app:strokeColor="?attr/colorOnSecondary"
-        app:strokeWidth="3dp">
+            android:textAppearance="?attr/textAppearanceHeadlineSmall" />
 
         <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:paddingHorizontal="20dp"
-            android:paddingVertical="8dp"
-            android:text="Setup"
-            android:textSize="20sp" />
-    </com.google.android.material.card.MaterialCardView>
-
-    <com.google.android.material.card.MaterialCardView
-        android:id="@+id/cardConfigure"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginHorizontal="25dp"
-        android:layout_marginVertical="25dp"
-        android:animateLayoutChanges="true"
-        app:cardBackgroundColor="?attr/colorOnBackground"
-        app:cardCornerRadius="25dp"
-        app:layout_constraintBottom_toTopOf="@+id/linearLayout2"
-        app:strokeColor="?attr/colorOnSecondary"
-        app:strokeWidth="3dp"
-        tools:layout_editor_absoluteX="25dp">
-
-        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:animateLayoutChanges="true"
-            android:orientation="vertical"
-            android:paddingHorizontal="25dp"
-            android:paddingVertical="20dp">
-
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/floatingBall"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/floating_ball"
-                android:textColor="?attr/colorOnSecondary"
-                android:textSize="20sp" />
-
-            <LinearLayout
-                android:id="@+id/tasksRow"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:gravity="center"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/manage_tasks"
-                    android:textSize="20sp" />
-
-                <ImageView
-                    android:id="@+id/tasksImage"
-                    android:layout_width="50dp"
-                    android:layout_height="50dp"
-                    android:src="@drawable/rounded_arrow_circle_right_24"
-                    app:tint="?attr/colorOnSecondary" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/workspaceRow"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:gravity="center"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/new_workspace_btn"
-                    android:textSize="20sp" />
-
-                <ImageView
-                    android:id="@+id/workspaceImage"
-                    android:layout_width="50dp"
-                    android:layout_height="50dp"
-                    android:src="@drawable/rounded_add_circle_24"
-                    app:tint="?attr/colorOnSecondary" />
-            </LinearLayout>
-
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/configBlocker"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:clickable="true"
-            android:focusable="true"
-            android:orientation="horizontal" />
-    </com.google.android.material.card.MaterialCardView>
-
-    <LinearLayout
-        android:layout_width="108sp"
-        android:layout_height="7dp"
-        android:layout_marginStart="27dp"
-        android:background="?attr/colorOnBackground"
-        app:layout_constraintBottom_toTopOf="@+id/cardConfigure"
-        app:layout_constraintStart_toStartOf="@+id/cardConfigure"
-        app:layout_constraintTop_toTopOf="@+id/cardConfigure" />
-
-    <com.google.android.material.card.MaterialCardView
-        android:id="@+id/headerConfigure"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="25dp"
-        android:animateLayoutChanges="true"
-        android:elevation="0dp"
-        app:cardBackgroundColor="?attr/colorPrimary"
-        app:cardCornerRadius="25dp"
-        app:layout_constraintBottom_toTopOf="@+id/cardConfigure"
-        app:layout_constraintStart_toStartOf="@+id/cardConfigure"
-        app:layout_constraintTop_toTopOf="@+id/cardConfigure"
-        app:strokeColor="?attr/colorOnSecondary"
-        app:strokeWidth="3dp">
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:paddingHorizontal="20dp"
-            android:paddingVertical="8dp"
-            android:text="Options"
-            android:textSize="20sp" />
-    </com.google.android.material.card.MaterialCardView>
-
-    <LinearLayout
-        android:id="@+id/linearLayout2"
-        android:animateLayoutChanges="true"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginHorizontal="25dp"
-        android:layout_marginVertical="50dp"
-        android:gravity="end"
-        app:layout_constraintBottom_toBottomOf="parent"
-        tools:layout_editor_absoluteX="25dp">
+            android:layout_marginTop="4dp"
+            android:text="Desktop virtual yang memakai launcher secondary display bawaan Android kamu."
+            android:textAppearance="?attr/textAppearanceBodyMedium" />
 
         <com.google.android.material.card.MaterialCardView
-            android:id="@+id/echoBtn"
-            android:animateLayoutChanges="true"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            app:cardBackgroundColor="?attr/colorOnBackground"
-            app:cardCornerRadius="25dp"
-            app:strokeColor="?attr/colorOnSecondary"
-            app:strokeWidth="3dp">
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp">
 
             <LinearLayout
-                android:animateLayoutChanges="true"
                 android:layout_width="match_parent"
-                android:layout_height="match_parent">
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp">
 
                 <TextView
-                    android:animateLayoutChanges="true"
-                    android:id="@+id/echoTxt"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Akses Shizuku"
+                    android:textAppearance="?attr/textAppearanceTitleMedium" />
+
+                <TextView
+                    android:id="@+id/tvShizuku"
                     android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:gravity="center"
-                    android:textStyle="bold"
-                    android:ellipsize="marquee"
-                    android:focusable="true"
-                    android:focusableInTouchMode="true"
-                    android:marqueeRepeatLimit="marquee_forever"
-                    android:scrollHorizontally="true"
-                    android:singleLine="true"
-                    android:layout_marginHorizontal="15dp"
-                    android:text="@string/extendroid_echo"
-                    android:textSize="20sp" />
-            </LinearLayout>
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:textAppearance="?attr/textAppearanceBodyMedium" />
 
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnShizuku"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp" />
+            </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
         <com.google.android.material.card.MaterialCardView
-            android:id="@+id/logBtn"
-            android:animateLayoutChanges="true"
-            android:layout_width="wrap_content"
-            android:layout_height="match_parent"
-            android:layout_marginStart="25dp"
-            app:cardBackgroundColor="?attr/colorOnBackground"
-            app:cardCornerRadius="25dp"
-            app:strokeColor="?attr/colorOnSecondary"
-            app:strokeWidth="3dp">
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp">
 
-            <ImageView
-                android:animateLayoutChanges="true"
-                android:layout_width="50dp"
-                android:layout_height="50dp"
-                android:layout_marginHorizontal="10dp"
-                android:src="@drawable/rounded_short_text_24"
-                app:layout_constraintBottom_toTopOf="@+id/cardSetup"
-                app:layout_constraintTop_toTopOf="@+id/linearLayout"
-                app:tint="?attr/colorOnSecondary" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Pengaturan desktop"
+                    android:textAppearance="?attr/textAppearanceTitleMedium" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:text="Resolusi"
+                    android:textAppearance="?attr/textAppearanceLabelLarge" />
+
+                <Spinner
+                    android:id="@+id/spScale"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp" />
+
+                <TextView
+                    android:id="@+id/tvDpi"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:textAppearance="?attr/textAppearanceLabelLarge" />
+
+                <com.google.android.material.slider.Slider
+                    android:id="@+id/sliderDpi"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:stepSize="10"
+                    android:value="240"
+                    android:valueFrom="120"
+                    android:valueTo="480" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:text="Launcher secondary display"
+                    android:textAppearance="?attr/textAppearanceLabelLarge" />
+
+                <Spinner
+                    android:id="@+id/spLauncher"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp" />
+
+                <TextView
+                    android:id="@+id/tvLauncherHint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textAppearance="?attr/textAppearanceBodySmall" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/swDesktopMode"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:text="Mode desktop (jendela freeform)" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/swIme"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Keyboard muncul di dalam desktop" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/swRestore"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Pulihkan pengaturan sistem saat keluar" />
+            </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <ImageView
-            android:id="@+id/stopBtn"
-            android:layout_width="50dp"
-            android:layout_height="50dp"
-            android:layout_marginStart="25dp"
-            android:scaleX="1.1"
-            android:scaleY="1.1"
-            android:src="@drawable/rounded_stop_circle_24"
-            app:layout_constraintBottom_toTopOf="@+id/cardSetup"
-            app:layout_constraintTop_toTopOf="@+id/linearLayout"
-            app:tint="?attr/colorOnSecondary" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnStart"
+            android:layout_width="match_parent"
+            android:layout_height="60dp"
+            android:layout_marginTop="20dp"
+            android:text="Mulai Desktop"
+            android:textSize="16sp" />
 
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnRestore"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Pulihkan pengaturan sistem" />
 
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="Di desktop: tarik garis kecil di atas untuk kontrol (Kembali, Home, Launcher, Keluar). Gestur kembali dan keyboard/mouse fisik diteruskan ke desktop."
+            android:textAppearance="?attr/textAppearanceBodySmall" />
     </LinearLayout>
-
-
-</androidx.constraintlayout.widget.ConstraintLayout>
+</ScrollView>

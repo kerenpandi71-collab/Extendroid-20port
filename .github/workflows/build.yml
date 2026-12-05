@@ -1,0 +1,61 @@
+name: Build APK
+
+on:
+  push:
+    branches: [ master ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # Keep one debug signing key across runs so new builds install over old ones.
+      - name: Restore debug keystore
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: extendroid-debug-keystore-v1
+
+      - name: Build
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon --stacktrace assembleDebug
+
+      - name: Rename APK
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk dist/ExtendroidDesktop-${GITHUB_SHA::7}.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ExtendroidDesktop-apk
+          path: dist/*.apk
+
+      - name: Publish nightly release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete nightly --yes --cleanup-tag || true
+          gh release create nightly dist/*.apk \
+            --prerelease \
+            --target "$GITHUB_SHA" \
+            --title "Extendroid Desktop (nightly)" \
+            --notes "Build otomatis dari commit ${GITHUB_SHA::7}. Butuh Android 11+ dan Shizuku."

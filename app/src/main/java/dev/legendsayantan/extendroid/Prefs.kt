@@ -1,202 +1,47 @@
 package dev.legendsayantan.extendroid
 
 import android.content.Context
-import android.content.SharedPreferences
-import android.os.Build
-import java.lang.ref.WeakReference
-import androidx.core.content.edit
-import dev.legendsayantan.extendroid.lib.Logging
-import org.json.JSONArray
-import org.json.JSONObject
 
-/**
- * @author legendsayantan
- */
-class Prefs(val context: Context) {
-    val prefs: SharedPreferences = context.getSharedPreferences("config", Context.MODE_PRIVATE)
-    val echo: SharedPreferences = context.getSharedPreferences("echo", Context.MODE_PRIVATE)
+class Prefs(context: Context) {
+    private val sp = context.getSharedPreferences("desktop", Context.MODE_PRIVATE)
+    private val saved = context.getSharedPreferences("saved_globals", Context.MODE_PRIVATE)
 
-    fun configChanged() {
-        configChangeListeners.iterator().let { iterator ->
-            while (iterator.hasNext()) {
-                val listener = iterator.next().get()
-                if (listener != null) listener(context)
-                else iterator.remove()
-            }
-        }
+    var scalePercent: Int
+        get() = sp.getInt("scale", 100)
+        set(v) = sp.edit().putInt("scale", v).apply()
+
+    var dpi: Int
+        get() = sp.getInt("dpi", 240)
+        set(v) = sp.edit().putInt("dpi", v).apply()
+
+    /** Flattened ComponentName of the SECONDARY_HOME activity, or "" for the system default. */
+    var launcher: String
+        get() = sp.getString("launcher", "") ?: ""
+        set(v) = sp.edit().putString("launcher", v).apply()
+
+    var desktopMode: Boolean
+        get() = sp.getBoolean("desktop_mode", true)
+        set(v) = sp.edit().putBoolean("desktop_mode", v).apply()
+
+    var imeOnDesktop: Boolean
+        get() = sp.getBoolean("ime_on_desktop", true)
+        set(v) = sp.edit().putBoolean("ime_on_desktop", v).apply()
+
+    var restoreOnExit: Boolean
+        get() = sp.getBoolean("restore_on_exit", true)
+        set(v) = sp.edit().putBoolean("restore_on_exit", v).apply()
+
+    /** Remembers the user's original value once, so repeated sessions never overwrite it. */
+    fun rememberGlobal(key: String, value: String?) {
+        if (!saved.contains(key)) saved.edit().putString(key, value ?: NULL).apply()
     }
 
-    fun echoChanged() {
-        echoChangeListeners.iterator().let { iterator ->
-            while (iterator.hasNext()) {
-                val listener = iterator.next().get()
-                if (listener != null) listener(context)
-                else iterator.remove()
-            }
-        }
-    }
+    fun savedGlobals(): Map<String, String?> =
+        saved.all.mapValues { (_, v) -> (v as? String)?.takeIf { it != NULL } }
 
-    fun registerConfigChangeListener(listener: (callingContext: Context) -> Unit) {
-        if (configChangeListeners.none { it.get() == listener }) {
-            configChangeListeners.add(WeakReference(listener))
-        }
-    }
+    fun clearSavedGlobals() = saved.edit().clear().apply()
 
-    fun unregisterConfigChangeListener(listener: (callingContext: Context) -> Unit) {
-        val iterator = configChangeListeners.iterator()
-        while (iterator.hasNext()) {
-            val ref = iterator.next()
-            if (ref.get() == listener || ref.get() == null) {
-                iterator.remove()
-            }
-        }
-    }
-
-    fun registerEchoChangeListener(listener: (callingContext: Context) -> Unit) {
-        if (echoChangeListeners.none { it.get() == listener }) {
-            echoChangeListeners.add(WeakReference(listener))
-        }
-    }
-
-    fun unregisterEchoChangeListener(listener: (callingContext: Context) -> Unit) {
-        val iterator = echoChangeListeners.iterator()
-        while (iterator.hasNext()) {
-            val ref = iterator.next()
-            if (ref.get() == listener || ref.get() == null) {
-                iterator.remove()
-            }
-        }
-    }
-
-    var allowedMiuiPerms: Boolean
-        get() = prefs.getBoolean("allowedMiuiPerms", false)
-        set(value) {
-            prefs.edit { putBoolean("allowedMiuiPerms", value) }
-            configChanged()
-        }
-
-    var floatingBall: Boolean
-        get() = prefs.getBoolean("floatingBall", false)
-        set(value) {
-            prefs.edit { putBoolean("floatingBall", value) }
-            configChanged()
-        }
-
-    var collapseSeconds: Long
-        get() = prefs.getLong("collapseSeconds", 30L)
-        set(value) {
-            prefs.edit { putLong("collapseSeconds", value) }
-            configChanged()
-        }
-
-    var densityAuto: Boolean
-        get() = prefs.getBoolean("densityAuto", false)
-        set(value) {
-            prefs.edit { putBoolean("densityAuto", value) }
-            configChanged()
-        }
-
-    var densityScale: Float
-        get() = prefs.getFloat("densityScale", 0.6f)
-        set(value) {
-            prefs.edit { putFloat("densityScale", value) }
-            configChanged()
-        }
-
-    var backgroundDim: Float
-        get() = prefs.getFloat("backgroundDim", 0f)
-        set(value) {
-            prefs.edit { putFloat("backgroundDim", value) }
-            configChanged()
-        }
-
-    var pinnedApps: Set<String>
-        get() = prefs.getStringSet("pinnedApps", setOf()) ?: setOf()
-        set(value) {
-            prefs.edit { putStringSet("pinnedApps", value) }
-            configChanged()
-        }
-
-    var fcmSent: Boolean
-        get() = echo.getBoolean("fcmSent", false)
-        set(value) {
-            echo.edit { putBoolean("fcmSent", value) }
-            echoChanged()
-        }
-
-    var balance: Float
-        get() = echo.getFloat("balance", 5f)
-        set(value) {
-            echo.edit { putFloat("balance", value) }
-            echoChanged()
-        }
-
-    var nextSyncTime: Long
-        get() = echo.getLong("nextSyncTime", 0L)
-        set(value) {
-            echo.edit { putLong("nextSyncTime", value) }
-            echoChanged()
-        }
-
-    var deviceName: String
-        get() = prefs.getString("deviceName", "") ?: ""
-        set(value) {
-            prefs.edit { putString("deviceName", value) }
-            echoChanged()
-        }
-
-    val echoMappings: Map<String, String>
-        get() {
-            /*
-             * Example data:
-             * {
-             * "0": "InstalledApps",
-             * "1": "RunningApps",
-             * "2": "RunApp"
-             * }
-             */
-            val jsonString = echo.getString("mappings", "[]") ?: "[]"
-            return try {
-                val jsonObject = JSONObject(jsonString)
-                jsonObject.keys().asSequence().associateWith { jsonObject.getString(it) }
-            } catch (e: Exception) {
-                Logging(context).e(e,"Prefs")
-                emptyMap()
-            }
-        }
-
-    val lastMappingsLoaded: Long
-        get() = echo.getLong("lastMappingsLoaded", 0L)
-
-    fun setEchoMappings(string: String) {
-        echo.edit {
-            putString("mappings", string)
-            putLong("lastMappingsLoaded", System.currentTimeMillis())
-        }
-    }
-
-    var disclaimerTextShown : Boolean
-        get() = echo.getBoolean("disclaimerTextShown", false)
-        set(value) {
-            echo.edit { putBoolean("disclaimerTextShown", value) }
-        }
-
-    var echoBlackList : Set<String>
-        get() = echo.getStringSet("blacklist",setOf<String>())?: setOf<String>()
-        set(value) {
-            echo.edit { putStringSet("blacklist",value) }
-        }
-
-    var existingAccounts : Set<String>
-        get() = echo.getStringSet("existingAccounts",setOf<String>()) ?: setOf<String>()
-        set(value) {
-            echo.edit { putStringSet("existingAccounts",value) }
-        }
-
-
-
-    companion object {
-        val configChangeListeners: ArrayList<WeakReference<(Context) -> Unit>> = arrayListOf()
-        val echoChangeListeners: ArrayList<WeakReference<(Context) -> Unit>> = arrayListOf()
+    private companion object {
+        const val NULL = "\u0000null"
     }
 }
