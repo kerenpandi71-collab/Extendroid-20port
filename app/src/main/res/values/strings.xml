@@ -25,6 +25,7 @@
 
     <string name="section_launcher">Launcher</string>
     <string name="launcher_auto">Otomatis (bawaan sistem)</string>
+    <string name="dex_home_label">Extendroid DeX</string>
     <string name="launcher_found">%1$d launcher secondary display terdeteksi di HP-mu.</string>
     <string name="launcher_none">Tidak ada launcher secondary display terdeteksi. Desktop tetap jalan, buka aplikasi lewat tombol Aplikasi.</string>
     <string name="decor_switch">Dekorasi sistem (launcher &amp; taskbar bawaan)</string>
