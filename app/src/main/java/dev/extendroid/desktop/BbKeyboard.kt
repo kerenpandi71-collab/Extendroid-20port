@@ -125,7 +125,9 @@ class BbKeyboardPanel(
         val ll = LinearLayout(context)
         ll.orientation = HORIZONTAL
         for (spec in row) {
-            ll.addView(buildKey(spec), spec.weight)
+            val lp = LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT, spec.weight)
+            lp.setMargins(dp(2f), 0, dp(2f), 0)
+            ll.addView(buildKey(spec), lp)
         }
         return ll
     }
