@@ -51,7 +51,7 @@ object DisplayMirror {
             try {
                 t.setFrameRate(
                     layer, refreshRate,
-                    SurfaceControl.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE
+                    android.view.Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE
                 )
             } catch (_: Throwable) {
             }
