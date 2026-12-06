@@ -106,7 +106,6 @@ object DexTaskbar {
         cell.addView(image)
         cell.addView(text)
         cell.setOnClickListener { launch(ri) }
-        cell.layoutParams = null
         return cell
     }
 }
