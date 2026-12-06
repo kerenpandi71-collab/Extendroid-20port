@@ -28,6 +28,7 @@
     <string name="launcher_found">%1$d launcher secondary display terdeteksi di HP-mu.</string>
     <string name="launcher_none">Tidak ada launcher secondary display terdeteksi. Desktop tetap jalan, buka aplikasi lewat tombol Aplikasi.</string>
     <string name="decor_switch">Dekorasi sistem (launcher &amp; taskbar bawaan)</string>
+    <string name="bb_switch">Aktifkan mode BB (keyboard BlackBerry + touchpad)</string>
 
     <string name="section_desktop_mode">Mode desktop</string>
     <string name="desktop_mode_on">Freeform &amp; mode desktop aktif.</string>

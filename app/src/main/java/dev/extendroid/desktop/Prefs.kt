@@ -39,6 +39,10 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("overlay", Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
         set(v) = sp.edit().putBoolean("overlay", v).apply()
 
+    var bbMode: Boolean
+        get() = sp.getBoolean("bb", false)
+        set(v) = sp.edit().putBoolean("bb", v).apply()
+
     fun resolution(context: Context): Pair<Int, Int> = when (profile) {
         PROFILE_1080 -> 1920 to 1080
         PROFILE_900 -> 1600 to 900

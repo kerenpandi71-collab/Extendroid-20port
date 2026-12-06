@@ -197,6 +197,10 @@ class MainActivity : AppCompatActivity() {
         val decor = findViewById<MaterialSwitch>(R.id.decorSwitch)
         decor.isChecked = prefs.systemDecorations
         decor.setOnCheckedChangeListener { _, checked -> prefs.systemDecorations = checked }
+
+        val bb = findViewById<MaterialSwitch>(R.id.bbSwitch)
+        bb.isChecked = prefs.bbMode
+        bb.setOnCheckedChangeListener { _, checked -> prefs.bbMode = checked }
     }
 
     // ------------------------------------------------------ desktop mode

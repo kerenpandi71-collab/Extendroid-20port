@@ -21,6 +21,7 @@ import android.view.Surface
 import android.view.SurfaceControl
 import android.view.SurfaceHolder
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.widget.TextView
@@ -62,6 +63,7 @@ class DesktopOverlayService : AccessibilityService(), SurfaceHolder.Callback {
     private var legacyDisplay = false
     private var creating = false
     private var lastSurface: Surface? = null
+    private var bbPanel: BbKeyboardPanel? = null
     private var perfSaved: Array<String?>? = null
     private var dw = 1920
     private var dh = 1080
@@ -109,7 +111,7 @@ class DesktopOverlayService : AccessibilityService(), SurfaceHolder.Callback {
         val sv = v.findViewById<DesktopSurfaceView>(R.id.desktopSurface)
         status = v.findViewById(R.id.desktopStatus)
         v.findViewById<View>(R.id.btnApps).visibility = View.GONE
-        v.findViewById<View>(R.id.btnKeyboard).visibility = View.GONE
+        setupBbKeyboard(v, prefs)
         val items = v.findViewById<View>(R.id.toolbarItems)
         v.findViewById<View>(R.id.btnCollapse).setOnClickListener {
             items.visibility = if (items.visibility == View.VISIBLE) View.GONE else View.VISIBLE
@@ -190,6 +192,7 @@ class DesktopOverlayService : AccessibilityService(), SurfaceHolder.Callback {
         root = null
         hostWindowParams = null
         surfaceView = null
+        bbPanel = null
         val hadDisplay = displayId >= 0
         val goneId = displayId
         val legacy = legacyDisplay
@@ -275,6 +278,56 @@ class DesktopOverlayService : AccessibilityService(), SurfaceHolder.Callback {
             } catch (_: Throwable) {
             }
         }.start()
+    }
+
+    private fun setupBbKeyboard(host: View, prefs: Prefs) {
+        val kbButton = host.findViewById<View>(R.id.btnKeyboard)
+        val container = host.findViewById<ViewGroup>(R.id.bbKeyboard)
+        if (!prefs.bbMode) {
+            kbButton.visibility = View.GONE
+            return
+        }
+        val panel = BbKeyboardPanel(
+            host.context,
+            { events -> sendKeys(events) },
+            { event -> sendMotion(event) }
+        )
+        panel.setDisplaySize(dw, dh)
+        container.addView(
+            panel,
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+        container.visibility = View.VISIBLE
+        bbPanel = panel
+        kbButton.visibility = View.VISIBLE
+        kbButton.setOnClickListener {
+            container.visibility =
+                if (container.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        }
+    }
+
+    private fun sendKeys(events: List<KeyEvent>) {
+        val s = Privileged.service ?: return
+        val id = displayId
+        if (id < 0) return
+        for (ev in events) {
+            try {
+                s.injectKey(KeyEvent(ev), id)
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
+    private fun sendMotion(ev: MotionEvent) {
+        val s = Privileged.service
+        val id = displayId
+        try {
+            if (s != null && id >= 0) s.injectMotion(ev, id)
+        } catch (_: Throwable) {
+        } finally {
+            ev.recycle()
+        }
     }
 
     // ------------------------------------------------------------- display
