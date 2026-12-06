@@ -38,12 +38,6 @@ class DeXHomeActivity : Activity() {
                 intArrayOf(0xFF101830.toInt(), 0xFF05070F.toInt())
             )
         }
-        val title = TextView(this).apply {
-            text = getString(R.string.dex_home_label)
-            textSize = 14f
-            setTextColor(Color.WHITE)
-            setPadding(dp(20), dp(16), dp(20), dp(8))
-        }
         grid = GridView(this).apply {
             numColumns = GridView.AUTO_FIT
             columnWidth = dp(110)
@@ -53,11 +47,10 @@ class DeXHomeActivity : Activity() {
             clipToPadding = false
             adapter = AppsAdapter()
         }
-        root.addView(title)
         root.addView(
             grid,
             LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
             )
         )
         setContentView(root)

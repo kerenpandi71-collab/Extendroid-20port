@@ -9,16 +9,20 @@ import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
 import android.view.View
-import android.widget.GridLayout
+import android.view.ViewGroup
+import android.widget.BaseAdapter
+import android.widget.GridView
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
- * DeX-style taskbar: start menu, home, back, and a row of app shortcuts. Apps are
- * launched through the Shizuku desktop service so they open as freeform windows
- * on the virtual display.
+ * Secondary-display home bar: start menu, home, back, a row of app shortcuts and a
+ * clock, like a DeX taskbar. Apps are launched through the Shizuku desktop service
+ * so they open as freeform windows on the virtual display.
  */
 object DexTaskbar {
 
@@ -29,9 +33,7 @@ object DexTaskbar {
         goBack: () -> Unit,
         launch: (ResolveInfo) -> Unit,
     ) {
-        val startMenu = host.findViewById<ScrollView>(R.id.startMenu)
-        val startGrid = host.findViewById<GridLayout>(R.id.startGrid)
-        val appRow = host.findViewById<LinearLayout>(R.id.taskbarApps)
+        val startMenu = host.findViewById<GridView>(R.id.startMenu)
         host.findViewById<View>(R.id.btnStart).setOnClickListener {
             startMenu.visibility = if (startMenu.visibility == View.VISIBLE) View.GONE else View.VISIBLE
         }
@@ -49,63 +51,57 @@ object DexTaskbar {
                 .map { Triple(it, it.loadLabel(pm).toString(), it.loadIcon(pm)) }
             main.post {
                 if (!host.isAttachedToWindow) return@post
-                appRow.removeAllViews()
-                startGrid.removeAllViews()
-                apps.take(10).forEach { (ri, _, icon) ->
-                    appRow.addView(appIconView(context, ri, icon, launch))
-                }
-                apps.forEach { (ri, label, icon) ->
-                    startGrid.addView(appCellView(context, ri, label, icon, launch))
-                }
+                startMenu.adapter = AppGridAdapter(context, apps, launch)
             }
         }.start()
+
+        val clock = host.findViewById<TextView>(R.id.taskbarClock)
+        val format = SimpleDateFormat("HH:mm", Locale.getDefault())
+        val tick = object : Runnable {
+            override fun run() {
+                if (!host.isAttachedToWindow) return
+                clock.text = format.format(Date())
+                main.postDelayed(this, 30_000L)
+            }
+        }
+        main.post(tick)
     }
 
     private fun dp(context: Context, value: Int) =
         (value * context.resources.displayMetrics.density).toInt()
 
-    private fun appIconView(
-        context: Context,
-        ri: ResolveInfo,
-        icon: Drawable,
-        launch: (ResolveInfo) -> Unit,
-    ): View {
-        return ImageView(context).apply {
-            setImageDrawable(icon)
-            setPadding(dp(context, 6), dp(context, 4), dp(context, 6), dp(context, 4))
-            setOnClickListener { launch(ri) }
-        }
-    }
+    private class AppGridAdapter(
+        private val context: Context,
+        private val apps: List<Triple<ResolveInfo, String, Drawable>>,
+        private val launch: (ResolveInfo) -> Unit,
+    ) : BaseAdapter() {
+        override fun getCount() = apps.size
+        override fun getItem(position: Int) = apps[position]
+        override fun getItemId(position: Int) = position.toLong()
 
-    private fun appCellView(
-        context: Context,
-        ri: ResolveInfo,
-        label: String,
-        icon: Drawable,
-        launch: (ResolveInfo) -> Unit,
-    ): View {
-        val cell = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(context, 8), dp(context, 10), dp(context, 8), dp(context, 10))
-            isClickable = true
-            isFocusable = true
-            setBackgroundResource(android.R.drawable.list_selector_background)
+        override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+            val (ri, label, icon) = apps[position]
+            val cell = (convertView as? LinearLayout) ?: LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+                setPadding(dp(context, 6), dp(context, 10), dp(context, 6), dp(context, 10))
+                isClickable = true
+                isFocusable = true
+                setBackgroundResource(android.R.drawable.list_selector_background)
+                addView(ImageView(context).apply {
+                    layoutParams = LinearLayout.LayoutParams(dp(context, 44), dp(context, 44))
+                })
+                addView(TextView(context).apply {
+                    textSize = 11f
+                    setTextColor(Color.WHITE)
+                    maxLines = 1
+                    gravity = Gravity.CENTER_HORIZONTAL
+                })
+            }
+            (cell.getChildAt(0) as ImageView).setImageDrawable(icon)
+            (cell.getChildAt(1) as TextView).text = label
+            cell.setOnClickListener { launch(ri) }
+            return cell
         }
-        val image = ImageView(context).apply {
-            setImageDrawable(icon)
-            layoutParams = LinearLayout.LayoutParams(dp(context, 40), dp(context, 40))
-        }
-        val text = TextView(context).apply {
-            text = label
-            textSize = 11f
-            setTextColor(Color.WHITE)
-            maxLines = 1
-            gravity = Gravity.CENTER_HORIZONTAL
-        }
-        cell.addView(image)
-        cell.addView(text)
-        cell.setOnClickListener { launch(ri) }
-        return cell
     }
 }
