@@ -46,10 +46,10 @@ class BbKeyboardPanel(
         setBackgroundColor(PANEL_BG)
         val hpad = dp(6f)
         setPadding(hpad, dp(5f), hpad, dp(6f))
-        addView(buildTouchpad(), LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(104f)))
+        addView(buildTouchpad(), LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(92f)))
         for (row in rows()) {
-            val lp = LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(40f))
-            lp.topMargin = dp(5f)
+            val lp = LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(37f))
+            lp.topMargin = dp(4f)
             addView(buildRow(row), lp)
         }
         refreshModifiers()
@@ -139,9 +139,10 @@ class BbKeyboardPanel(
         tv.gravity = Gravity.CENTER
         tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (spec.alt != null) 9f else 11f)
         tv.typeface = Typeface.DEFAULT_BOLD
+        tv.setTextColor(if (spec.style == STYLE_ACCENT) ACCENT_TEXT else KEY_TEXT)
         tv.isClickable = true
         tv.background = RippleDrawable(
-            ColorStateList.valueOf(0x33000000),
+            ColorStateList.valueOf(0x33FFFFFF),
             keyBackground(spec.style, false), null
         )
         if (spec.style == STYLE_MOD) modifierViews[spec.code] = tv
@@ -213,7 +214,7 @@ class BbKeyboardPanel(
                 ColorStateList.valueOf(0x33FFFFFF),
                 keyBackground(STYLE_MOD, active), null
             )
-            view.setTextColor(if (active) 0xFFFFFFFF.toInt() else KEY_TEXT)
+            view.setTextColor(if (active) ACCENT_TEXT else KEY_TEXT)
         }
     }
 
@@ -318,11 +319,12 @@ class BbKeyboardPanel(
         private const val STYLE_ACCENT = 2
         private const val STYLE_MOD = 3
 
-        private val PANEL_BG = 0xFFE9EEF6.toInt()
-        private val KEY_BG = 0xFFFFFFFF.toInt()
-        private val ACTION_BG = 0xFFCBD8EA.toInt()
-        private val PAD_BG = 0xFFD8E2F0.toInt()
-        private val ACCENT = 0xFF1A73E8.toInt()
-        private val KEY_TEXT = 0xFF1F2229.toInt()
+        private val PANEL_BG = 0xFF1B1E24.toInt()
+        private val KEY_BG = 0xFF3C4450.toInt()
+        private val ACTION_BG = 0xFF2A2F38.toInt()
+        private val PAD_BG = 0xFF262B33.toInt()
+        private val ACCENT = 0xFF8AB4F8.toInt()
+        private val ACCENT_TEXT = 0xFF1B1E24.toInt()
+        private val KEY_TEXT = 0xFFE8EAED.toInt()
     }
 }

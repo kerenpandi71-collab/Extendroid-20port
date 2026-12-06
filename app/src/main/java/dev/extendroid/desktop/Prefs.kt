@@ -43,6 +43,10 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("bb", false)
         set(v) = sp.edit().putBoolean("bb", v).apply()
 
+    var bbRes1080: Boolean
+        get() = sp.getBoolean("bb1080", false)
+        set(v) = sp.edit().putBoolean("bb1080", v).apply()
+
     fun resolution(context: Context): Pair<Int, Int> = when (profile) {
         PROFILE_1080 -> 1920 to 1080
         PROFILE_900 -> 1600 to 900

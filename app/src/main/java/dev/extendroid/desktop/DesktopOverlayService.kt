@@ -97,14 +97,20 @@ class DesktopOverlayService : AccessibilityService(), SurfaceHolder.Callback {
     fun showDesktop() {
         if (root != null) return
         val prefs = Prefs(this)
-        val res = prefs.resolution(this)
+        val res = if (prefs.bbMode) {
+            // BlackBerry mode runs a square display, like the classic devices.
+            val side = if (prefs.bbRes1080) 1080 else 720
+            side to side
+        } else prefs.resolution(this)
         // Portrait phones get a portrait virtual display: swap the landscape
         // resolution so the desktop fills the screen instead of letterboxing.
         val portrait = resources.configuration.orientation ==
                 android.content.res.Configuration.ORIENTATION_PORTRAIT
         dw = if (portrait) res.second else res.first
         dh = if (portrait) res.first else res.second
-        dpi = prefs.effectiveDpi(this)
+        dpi = if (prefs.bbMode) {
+            if (prefs.bbRes1080) 240 else 180
+        } else prefs.effectiveDpi(this)
 
         val ctx = ContextThemeWrapper(this, R.style.Theme_ExtendroidDesktop_Desktop)
         val v = LayoutInflater.from(ctx).inflate(R.layout.activity_desktop, null)

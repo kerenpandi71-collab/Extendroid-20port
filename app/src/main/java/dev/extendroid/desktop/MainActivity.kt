@@ -201,6 +201,15 @@ class MainActivity : AppCompatActivity() {
         val bb = findViewById<MaterialSwitch>(R.id.bbSwitch)
         bb.isChecked = prefs.bbMode
         bb.setOnCheckedChangeListener { _, checked -> prefs.bbMode = checked }
+
+        val bbHd = findViewById<MaterialSwitch>(R.id.bbHdSwitch)
+        bbHd.isEnabled = prefs.bbMode
+        bbHd.isChecked = prefs.bbRes1080
+        bbHd.setOnCheckedChangeListener { _, checked -> prefs.bbRes1080 = checked }
+        bb.setOnCheckedChangeListener { _, checked ->
+            prefs.bbMode = checked
+            bbHd.isEnabled = checked
+        }
     }
 
     // ------------------------------------------------------ desktop mode
