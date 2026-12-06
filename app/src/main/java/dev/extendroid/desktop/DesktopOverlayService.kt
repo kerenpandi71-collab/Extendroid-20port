@@ -62,7 +62,6 @@ class DesktopOverlayService : AccessibilityService(), SurfaceHolder.Callback {
     private var legacyDisplay = false
     private var creating = false
     private var lastSurface: Surface? = null
-    private var maxRefresh = 0f
     private var perfSaved: Array<String?>? = null
     private var dw = 1920
     private var dh = 1080
@@ -104,13 +103,6 @@ class DesktopOverlayService : AccessibilityService(), SurfaceHolder.Callback {
         dw = if (portrait) res.second else res.first
         dh = if (portrait) res.first else res.second
         dpi = prefs.effectiveDpi(this)
-        try {
-            val dm = getSystemService(DISPLAY_SERVICE) as DisplayManager
-            maxRefresh = dm.getDisplay(Display.DEFAULT_DISPLAY).supportedModes
-                .maxOf { it.refreshRate }
-        } catch (_: Throwable) {
-            maxRefresh = 0f
-        }
 
         val ctx = ContextThemeWrapper(this, R.style.Theme_ExtendroidDesktop_Desktop)
         val v = LayoutInflater.from(ctx).inflate(R.layout.activity_desktop, null)
@@ -148,7 +140,10 @@ class DesktopOverlayService : AccessibilityService(), SurfaceHolder.Callback {
                     WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
                     WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or
                     WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
-            PixelFormat.TRANSLUCENT
+            // Opaque window: lets SurfaceFlinger/HWC treat the host as a solid
+            // layer, skip compositing the hidden Overlay #N window under it and
+            // promote the mirror stack to hardware overlay planes.
+            PixelFormat.OPAQUE
         )
         lp.screenOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -243,32 +238,26 @@ class DesktopOverlayService : AccessibilityService(), SurfaceHolder.Callback {
     }
 
     /**
-     * Gaming profile for the session: zero animations (no window transition
-     * jank in the WM path) and the phone panel pinned at its highest refresh
-     * rate, so SurfaceFlinger never drops to a lower mode while mirroring.
-     * Previous values are restored on stop.
+     * Gaming profile for the session: zero animations, so the WM path never
+     * spends composition time on window transitions. Panel refresh is left to
+     * the system: forcing the highest mode overheats mid-range panels and the
+     * resulting thermal throttle costs more frames than it saves. Previous
+     * values are restored on stop.
      */
     private fun applyPerfProfile() {
         val s = Privileged.service ?: return
         if (perfSaved != null) return
-        val rr = maxRefresh
         Thread {
             try {
                 val saved = arrayOf(
                     readSetting(s, "global", "window_animation_scale"),
                     readSetting(s, "global", "transition_animation_scale"),
-                    readSetting(s, "global", "animator_duration_scale"),
-                    readSetting(s, "system", "peak_refresh_rate"),
-                    readSetting(s, "system", "min_refresh_rate")
+                    readSetting(s, "global", "animator_duration_scale")
                 )
                 perfSaved = saved
                 s.exec("settings put global window_animation_scale 0")
                 s.exec("settings put global transition_animation_scale 0")
                 s.exec("settings put global animator_duration_scale 0")
-                if (rr > 0f) {
-                    s.exec("settings put system peak_refresh_rate $rr")
-                    s.exec("settings put system min_refresh_rate $rr")
-                }
             } catch (_: Throwable) {
             }
         }.start()
@@ -283,8 +272,6 @@ class DesktopOverlayService : AccessibilityService(), SurfaceHolder.Callback {
                 writeSetting(s, "global", "window_animation_scale", saved[0])
                 writeSetting(s, "global", "transition_animation_scale", saved[1])
                 writeSetting(s, "global", "animator_duration_scale", saved[2])
-                writeSetting(s, "system", "peak_refresh_rate", saved[3])
-                writeSetting(s, "system", "min_refresh_rate", saved[4])
             } catch (_: Throwable) {
             }
         }.start()
@@ -425,12 +412,15 @@ class DesktopOverlayService : AccessibilityService(), SurfaceHolder.Callback {
         DisplayMirror.release(layer)
         layer = null
         try {
+            // The mirror's content rate is the overlay display's rate (usually
+            // 60); the hint lets the panel drop to a matching mode instead of
+            // compositing at max Hz.
             val refresh = try {
                 val dm = getSystemService(DISPLAY_SERVICE) as DisplayManager
-                (dm.getDisplay(displayId)?.refreshRate ?: maxRefresh).takeIf { it > 0f }
-                    ?: maxRefresh
+                dm.getDisplay(displayId)?.refreshRate
+                    ?: dm.getDisplay(Display.DEFAULT_DISPLAY).refreshRate
             } catch (_: Throwable) {
-                maxRefresh
+                0f
             }
             layer = DisplayMirror.attach(displayId, sv, dw, dh, refresh)
             if (layer == null) status?.setText(R.string.mirror_failed)
