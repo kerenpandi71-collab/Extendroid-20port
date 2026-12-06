@@ -17,4 +17,5 @@ interface IDesktopService {
     String startHome(int displayId, String component) = 9;
     String launchApp(String component, int displayId) = 10;
     String lastError() = 11;
+    void evacuateDisplay(int displayId) = 12;
 }

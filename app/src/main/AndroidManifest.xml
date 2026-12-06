@@ -34,7 +34,6 @@
             android:name=".DesktopActivity"
             android:exported="false"
             android:launchMode="singleTask"
-            android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density"
             android:windowSoftInputMode="adjustNothing|stateHidden"
             android:theme="@style/Theme.ExtendroidDesktop.Desktop" />

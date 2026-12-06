@@ -16,7 +16,10 @@ import kotlin.math.min
 @SuppressLint("PrivateApi", "BlockedPrivateApi")
 object DisplayMirror {
 
-    fun attach(displayId: Int, host: SurfaceView, contentW: Int, contentH: Int): SurfaceControl? {
+    fun attach(
+        displayId: Int, host: SurfaceView, contentW: Int, contentH: Int,
+        refreshRate: Float = 0f
+    ): SurfaceControl? {
         val binder = ShizukuBinderWrapper(SystemServiceHelper.getSystemService("window"))
         val wm = Class.forName("android.view.IWindowManager\$Stub")
             .getMethod("asInterface", IBinder::class.java).invoke(null, binder)
@@ -42,6 +45,17 @@ object DisplayMirror {
         } catch (_: Throwable) {
         }
         t.setVisibility(layer, true)
+        if (refreshRate > 0f && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            // Pin the mirrored stream to the panel's refresh rate so SF does not
+            // switch modes or resample mid-game.
+            try {
+                t.setFrameRate(
+                    layer, refreshRate,
+                    android.view.Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE
+                )
+            } catch (_: Throwable) {
+            }
+        }
         t.apply()
         return layer
     }

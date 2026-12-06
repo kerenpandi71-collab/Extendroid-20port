@@ -161,6 +161,10 @@ class MainActivity : AppCompatActivity() {
     // --------------------------------------------------------- launcher
 
     private fun setupLauncher() {
+        if (prefs.homeComponent == "$packageName/dev.extendroid.desktop.DeXHomeActivity") {
+            // The bundled DeX home launcher was removed; fall back to the system.
+            prefs.homeComponent = ""
+        }
         homes.clear()
         homes.add(getString(R.string.launcher_auto) to "")
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_SECONDARY_HOME)
@@ -193,6 +197,14 @@ class MainActivity : AppCompatActivity() {
         val decor = findViewById<MaterialSwitch>(R.id.decorSwitch)
         decor.isChecked = prefs.systemDecorations
         decor.setOnCheckedChangeListener { _, checked -> prefs.systemDecorations = checked }
+
+        val bb = findViewById<MaterialSwitch>(R.id.bbSwitch)
+        bb.isChecked = prefs.bbMode
+        bb.setOnCheckedChangeListener { _, checked -> prefs.bbMode = checked }
+
+        val mouse = findViewById<MaterialSwitch>(R.id.mouseSwitch)
+        mouse.isChecked = prefs.virtualMouse
+        mouse.setOnCheckedChangeListener { _, checked -> prefs.virtualMouse = checked }
     }
 
     // ------------------------------------------------------ desktop mode

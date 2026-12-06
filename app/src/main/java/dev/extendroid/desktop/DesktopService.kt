@@ -1,11 +1,14 @@
 package dev.extendroid.desktop
 
 import android.annotation.SuppressLint
+import android.app.ActivityOptions
 import android.content.Context
+import android.content.Intent
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.os.Build
 import android.os.IBinder
+import android.os.SystemClock
 import android.view.InputEvent
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -112,11 +115,35 @@ class DesktopService : IDesktopService.Stub {
     }
 
     override fun releaseDisplay() {
+        val id = display?.display?.displayId ?: return
+        // Remove the tasks and decorations hosted on the display before the display
+        // itself disappears, otherwise WM Shell can relayout a caption window for a
+        // task whose display is already gone (SystemUI NPE on the wmshell thread).
+        evacuateDisplay(id)
         try {
             display?.release()
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            lastErr = t.stackTraceToString()
         }
         display = null
+    }
+
+    override fun evacuateDisplay(id: Int) {
+        try {
+            val atm = serviceInterface("activity_task", "android.app.IActivityTaskManager\$Stub")
+            atm.javaClass.getMethod(
+                "removeRootTasksWithDisplayIds", IntArray::class.java
+            ).invoke(atm, intArrayOf(id))
+        } catch (_: Throwable) {
+        }
+        try {
+            val wm = serviceInterface("window", "android.view.IWindowManager\$Stub")
+            wm.javaClass.getMethod(
+                "setShouldShowSystemDecors", Int::class.javaPrimitiveType, Boolean::class.javaPrimitiveType
+            ).invoke(wm, id, false)
+        } catch (_: Throwable) {
+        }
+        SystemClock.sleep(300)
     }
 
     override fun getDisplayId(): Int = display?.display?.displayId ?: -1
@@ -246,6 +273,28 @@ class DesktopService : IDesktopService.Stub {
 
     override fun launchApp(component: String?, displayId: Int): String {
         if (component.isNullOrBlank()) return "Error: no component"
+        // DeX-style launch: open the app as a freeform window on the virtual
+        // display, with the system caption providing move/maximize/close.
+        val parts = component.split("/", limit = 2)
+        if (parts.size == 2) {
+            try {
+                val ctx = context ?: return exec("am start --display $displayId -n $component -f 0x10000000")
+                val intent = Intent(Intent.ACTION_MAIN)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+                    .setClassName(parts[0], parts[1])
+                val opts = ActivityOptions.makeBasic()
+                opts.launchDisplayId = displayId
+                runCatching {
+                    ActivityOptions::class.java.getMethod(
+                        "setLaunchWindowingMode", Int::class.javaPrimitiveType
+                    ).invoke(opts, 5 /* WindowConfiguration.WINDOWING_MODE_FREEFORM */)
+                }
+                ctx.startActivity(intent, opts.toBundle())
+                return "ok"
+            } catch (t: Throwable) {
+                lastErr = t.stackTraceToString()
+            }
+        }
         return exec("am start --display $displayId -n $component -f 0x10000000")
     }
 
