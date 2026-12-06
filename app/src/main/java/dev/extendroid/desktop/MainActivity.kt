@@ -161,11 +161,9 @@ class MainActivity : AppCompatActivity() {
     // --------------------------------------------------------- launcher
 
     private fun setupLauncher() {
-        if (prefs.homeComponent.isEmpty()) {
-            // Default to Extendroid's own DeX home so the desktop does not ride on
-            // the device's secondary launcher; the user can still switch back to
-            // "Otomatis" or another SECONDARY_HOME launcher in this spinner.
-            prefs.homeComponent = "$packageName/${DeXHomeActivity::class.java.name}"
+        if (prefs.homeComponent == "$packageName/dev.extendroid.desktop.DeXHomeActivity") {
+            // The bundled DeX home launcher was removed; fall back to the system.
+            prefs.homeComponent = ""
         }
         homes.clear()
         homes.add(getString(R.string.launcher_auto) to "")

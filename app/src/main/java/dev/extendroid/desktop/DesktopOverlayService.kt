@@ -96,8 +96,12 @@ class DesktopOverlayService : AccessibilityService(), SurfaceHolder.Callback {
         if (root != null) return
         val prefs = Prefs(this)
         val res = prefs.resolution(this)
-        dw = res.first
-        dh = res.second
+        // Portrait phones get a portrait virtual display: swap the landscape
+        // resolution so the desktop fills the screen instead of letterboxing.
+        val portrait = resources.configuration.orientation ==
+                android.content.res.Configuration.ORIENTATION_PORTRAIT
+        dw = if (portrait) res.second else res.first
+        dh = if (portrait) res.first else res.second
         dpi = prefs.effectiveDpi(this)
 
         val ctx = ContextThemeWrapper(this, R.style.Theme_ExtendroidDesktop_Desktop)
@@ -135,7 +139,7 @@ class DesktopOverlayService : AccessibilityService(), SurfaceHolder.Callback {
                     WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
             PixelFormat.TRANSLUCENT
         )
-        lp.screenOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        lp.screenOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             lp.fitInsetsTypes = 0
             lp.setFitInsetsIgnoringVisibility(true)
