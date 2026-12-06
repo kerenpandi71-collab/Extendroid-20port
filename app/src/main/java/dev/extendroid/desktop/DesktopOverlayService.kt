@@ -1,8 +1,11 @@
 package dev.extendroid.desktop
 
 import android.accessibilityservice.AccessibilityService
+import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.content.pm.ResolveInfo
 import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.PixelFormat
@@ -115,6 +118,7 @@ class DesktopOverlayService : AccessibilityService(), SurfaceHolder.Callback {
         sv.holder.addCallback(this)
         sv.onInput = { forwardMotion(it) }
         surfaceView = sv
+        DexTaskbar.wire(v, this, { goHome(prefs.homeComponent) }, { tapKey(KeyEvent.KEYCODE_BACK) }, { launchOnDesktop(it) })
 
         // Dextop's exact host-window recipe: TRANSLUCENT format over a black
         // background plus zero inset fitting, so the window always covers the
@@ -142,6 +146,21 @@ class DesktopOverlayService : AccessibilityService(), SurfaceHolder.Callback {
         hostWindowParams = lp
         (getSystemService(WINDOW_SERVICE) as WindowManager).addView(v, lp)
         root = v
+    }
+
+    // ------------------------------------------------------------- taskbar
+
+    private fun launchOnDesktop(ri: ResolveInfo) {
+        val s = Privileged.service ?: return
+        val id = displayId
+        if (id < 0) return
+        val comp = ComponentName(ri.activityInfo.packageName, ri.activityInfo.name).flattenToString()
+        Thread {
+            try {
+                s.launchApp(comp, id)
+            } catch (_: Throwable) {
+            }
+        }.start()
     }
 
     /**

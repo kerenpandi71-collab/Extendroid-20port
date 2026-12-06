@@ -80,6 +80,11 @@ class DesktopActivity : AppCompatActivity(), SurfaceHolder.Callback {
                 if (toolbarItems.visibility == View.VISIBLE) View.GONE else View.VISIBLE
         }
 
+        DexTaskbar.wire(
+            window.decorView, this,
+            { goHome() }, { tapKey(KeyEvent.KEYCODE_BACK) }, { launchOnDesktop(it) }
+        )
+
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 tapKey(KeyEvent.KEYCODE_BACK)
@@ -215,6 +220,20 @@ class DesktopActivity : AppCompatActivity(), SurfaceHolder.Callback {
         Thread {
             try {
                 s.startHome(id, prefs.homeComponent)
+            } catch (_: Throwable) {
+            }
+        }.start()
+    }
+
+    private fun launchOnDesktop(ri: android.content.pm.ResolveInfo) {
+        val s = Privileged.service ?: return
+        val id = DesktopSession.displayId
+        if (id < 0) return
+        val comp = android.content.ComponentName(ri.activityInfo.packageName, ri.activityInfo.name)
+            .flattenToString()
+        Thread {
+            try {
+                s.launchApp(comp, id)
             } catch (_: Throwable) {
             }
         }.start()

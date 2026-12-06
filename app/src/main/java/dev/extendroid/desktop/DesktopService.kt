@@ -1,7 +1,9 @@
 package dev.extendroid.desktop
 
 import android.annotation.SuppressLint
+import android.app.ActivityOptions
 import android.content.Context
+import android.content.Intent
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.os.Build
@@ -271,6 +273,28 @@ class DesktopService : IDesktopService.Stub {
 
     override fun launchApp(component: String?, displayId: Int): String {
         if (component.isNullOrBlank()) return "Error: no component"
+        // DeX-style launch: open the app as a freeform window on the virtual
+        // display, with the system caption providing move/maximize/close.
+        val parts = component.split("/", limit = 2)
+        if (parts.size == 2) {
+            try {
+                val ctx = context ?: return exec("am start --display $displayId -n $component -f 0x10000000")
+                val intent = Intent(Intent.ACTION_MAIN)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+                    .setClassName(parts[0], parts[1])
+                val opts = ActivityOptions.makeBasic()
+                opts.launchDisplayId = displayId
+                runCatching {
+                    ActivityOptions::class.java.getMethod(
+                        "setLaunchWindowingMode", Int::class.javaPrimitiveType
+                    ).invoke(opts, 5 /* WindowConfiguration.WINDOWING_MODE_FREEFORM */)
+                }
+                ctx.startActivity(intent, opts.toBundle())
+                return "ok"
+            } catch (t: Throwable) {
+                lastErr = t.stackTraceToString()
+            }
+        }
         return exec("am start --display $displayId -n $component -f 0x10000000")
     }
 
