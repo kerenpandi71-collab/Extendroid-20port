@@ -128,7 +128,7 @@ class DesktopService : IDesktopService.Stub {
         display = null
     }
 
-    private fun evacuateDisplay(id: Int) {
+    override fun evacuateDisplay(id: Int) {
         try {
             val atm = serviceInterface("activity_task", "android.app.IActivityTaskManager\$Stub")
             atm.javaClass.getMethod(

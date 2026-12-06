@@ -13,6 +13,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.view.ContextThemeWrapper
+import android.view.Display
 import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.MotionEvent
@@ -61,6 +62,8 @@ class DesktopOverlayService : AccessibilityService(), SurfaceHolder.Callback {
     private var legacyDisplay = false
     private var creating = false
     private var lastSurface: Surface? = null
+    private var maxRefresh = 0f
+    private var perfSaved: Array<String?>? = null
     private var dw = 1920
     private var dh = 1080
     private var dpi = 240
@@ -101,6 +104,13 @@ class DesktopOverlayService : AccessibilityService(), SurfaceHolder.Callback {
         dw = if (portrait) res.second else res.first
         dh = if (portrait) res.first else res.second
         dpi = prefs.effectiveDpi(this)
+        try {
+            val dm = getSystemService(DISPLAY_SERVICE) as DisplayManager
+            maxRefresh = dm.getDisplay(Display.DEFAULT_DISPLAY).supportedModes
+                .maxOf { it.refreshRate }
+        } catch (_: Throwable) {
+            maxRefresh = 0f
+        }
 
         val ctx = ContextThemeWrapper(this, R.style.Theme_ExtendroidDesktop_Desktop)
         val v = LayoutInflater.from(ctx).inflate(R.layout.activity_desktop, null)
@@ -117,9 +127,13 @@ class DesktopOverlayService : AccessibilityService(), SurfaceHolder.Callback {
         v.findViewById<View>(R.id.btnExit).setOnClickListener { stopDesktop() }
 
         sv.setDisplaySize(dw, dh)
+        // The mirrored display content is fully opaque; an opaque surface lets
+        // SurfaceFlinger skip per-frame blending, which costs frames in games.
+        sv.holder.setFormat(PixelFormat.OPAQUE)
         sv.holder.addCallback(this)
         sv.onInput = { forwardMotion(it) }
         surfaceView = sv
+        applyPerfProfile()
 
         // Dextop's exact host-window recipe: TRANSLUCENT format over a black
         // background plus zero inset fitting, so the window always covers the
@@ -182,16 +196,95 @@ class DesktopOverlayService : AccessibilityService(), SurfaceHolder.Callback {
         hostWindowParams = null
         surfaceView = null
         val hadDisplay = displayId >= 0
+        val goneId = displayId
         val legacy = legacyDisplay
         displayId = -1
         legacyDisplay = false
         creating = false
         DesktopSession.overlayDisplayId = -1
+        restorePerfProfile()
         val s = Privileged.service
         if (hadDisplay && s != null) Thread {
             try {
-                if (legacy) s.exec("settings delete global overlay_display_devices")
-                else s.releaseDisplay()
+                if (legacy) {
+                    // Evacuate tasks and window decorations before the overlay
+                    // display disappears, otherwise WM Shell relayouts a caption
+                    // for a task whose display is already gone (SystemUI NPE on
+                    // the wmshell thread).
+                    try {
+                        s.evacuateDisplay(goneId)
+                    } catch (_: Throwable) {
+                    }
+                    s.exec("settings delete global overlay_display_devices")
+                } else s.releaseDisplay()
+            } catch (_: Throwable) {
+            }
+        }.start()
+    }
+
+    // ------------------------------------------------------------ perf profile
+
+    private fun readSetting(s: IDesktopService, table: String, key: String): String? {
+        return try {
+            s.exec("settings get $table $key")?.trim()
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    private fun writeSetting(s: IDesktopService, table: String, key: String, value: String?) {
+        try {
+            if (value.isNullOrEmpty() || value == "null")
+                s.exec("settings delete $table $key")
+            else
+                s.exec("settings put $table $key $value")
+        } catch (_: Throwable) {
+        }
+    }
+
+    /**
+     * Gaming profile for the session: zero animations (no window transition
+     * jank in the WM path) and the phone panel pinned at its highest refresh
+     * rate, so SurfaceFlinger never drops to a lower mode while mirroring.
+     * Previous values are restored on stop.
+     */
+    private fun applyPerfProfile() {
+        val s = Privileged.service ?: return
+        if (perfSaved != null) return
+        val rr = maxRefresh
+        Thread {
+            try {
+                val saved = arrayOf(
+                    readSetting(s, "global", "window_animation_scale"),
+                    readSetting(s, "global", "transition_animation_scale"),
+                    readSetting(s, "global", "animator_duration_scale"),
+                    readSetting(s, "system", "peak_refresh_rate"),
+                    readSetting(s, "system", "min_refresh_rate")
+                )
+                perfSaved = saved
+                s.exec("settings put global window_animation_scale 0")
+                s.exec("settings put global transition_animation_scale 0")
+                s.exec("settings put global animator_duration_scale 0")
+                if (rr > 0f) {
+                    s.exec("settings put system peak_refresh_rate $rr")
+                    s.exec("settings put system min_refresh_rate $rr")
+                }
+            } catch (_: Throwable) {
+            }
+        }.start()
+    }
+
+    private fun restorePerfProfile() {
+        val saved = perfSaved ?: return
+        perfSaved = null
+        val s = Privileged.service ?: return
+        Thread {
+            try {
+                writeSetting(s, "global", "window_animation_scale", saved[0])
+                writeSetting(s, "global", "transition_animation_scale", saved[1])
+                writeSetting(s, "global", "animator_duration_scale", saved[2])
+                writeSetting(s, "system", "peak_refresh_rate", saved[3])
+                writeSetting(s, "system", "min_refresh_rate", saved[4])
             } catch (_: Throwable) {
             }
         }.start()
@@ -332,7 +425,14 @@ class DesktopOverlayService : AccessibilityService(), SurfaceHolder.Callback {
         DisplayMirror.release(layer)
         layer = null
         try {
-            layer = DisplayMirror.attach(displayId, sv, dw, dh)
+            val refresh = try {
+                val dm = getSystemService(DISPLAY_SERVICE) as DisplayManager
+                (dm.getDisplay(displayId)?.refreshRate ?: maxRefresh).takeIf { it > 0f }
+                    ?: maxRefresh
+            } catch (_: Throwable) {
+                maxRefresh
+            }
+            layer = DisplayMirror.attach(displayId, sv, dw, dh, refresh)
             if (layer == null) status?.setText(R.string.mirror_failed)
             else status?.visibility = View.GONE
         } catch (t: Throwable) {
