@@ -63,12 +63,13 @@ class DesktopOverlayService : AccessibilityService(), SurfaceHolder.Callback {
     private var legacyDisplay = false
     private var creating = false
     private var lastSurface: Surface? = null
-    private var laptopDeck: LaptopDeck? = null
+    private var bbDeck: BbDeck? = null
     private var mouse: VirtualMouse? = null
     private var gestures: TouchpadGestures? = null
     private var cursorView: CursorView? = null
     private var mouseMode = false
-    private var laptopMode = false
+    private var bbMode = false
+    private var bbAreaH = 0
     private var perfSaved: Array<String?>? = null
     private var dw = 1920
     private var dh = 1080
@@ -102,15 +103,29 @@ class DesktopOverlayService : AccessibilityService(), SurfaceHolder.Callback {
     fun showDesktop() {
         if (root != null) return
         val prefs = Prefs(this)
-        laptopMode = prefs.laptopMode
+        bbMode = prefs.bbMode
         val res = prefs.resolution(this)
-        // Portrait phones get a portrait virtual display so the desktop fills the
-        // screen. Laptop mode keeps a landscape desktop on top of the deck.
         val portrait = resources.configuration.orientation ==
                 android.content.res.Configuration.ORIENTATION_PORTRAIT
-        val swap = portrait && !laptopMode
-        dw = if (swap) res.second else res.first
-        dh = if (swap) res.first else res.second
+        if (bbMode) {
+            // BB mode: the screen takes the top ~47% of the phone, inside an 8dp
+            // bezel, and the display resolution follows that exact shape.
+            val wm = getSystemService(WINDOW_SERVICE) as WindowManager
+            val b = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) wm.maximumWindowMetrics.bounds
+            else android.graphics.Rect(0, 0, resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels)
+            val margin = (8 * resources.displayMetrics.density).toInt()
+            val areaW = b.width() - 2 * margin
+            bbAreaH = (b.height() * 0.47f).toInt()
+            val screenH = bbAreaH - 2 * margin
+            val baseW = res.first.coerceIn(960, 1600)
+            dw = baseW - baseW % 2
+            val h = (dw.toLong() * screenH / areaW.coerceAtLeast(1)).toInt()
+            dh = h - h % 2
+        } else {
+            // Portrait phones get a portrait virtual display so the desktop fills the screen.
+            dw = if (portrait) res.second else res.first
+            dh = if (portrait) res.first else res.second
+        }
         dpi = prefs.effectiveDpi(this)
 
         val ctx = ContextThemeWrapper(this, R.style.Theme_ExtendroidDesktop_Desktop)
@@ -133,7 +148,7 @@ class DesktopOverlayService : AccessibilityService(), SurfaceHolder.Callback {
         sv.holder.addCallback(this)
         surfaceView = sv
         setupMouse(v, sv, prefs)
-        setupLaptop(v, prefs)
+        setupBb(v, sv, prefs)
         sv.onInput = { ev ->
             val g = gestures
             if (mouseMode && g != null && ev.isFromSource(android.view.InputDevice.SOURCE_TOUCHSCREEN)) {
@@ -206,7 +221,7 @@ class DesktopOverlayService : AccessibilityService(), SurfaceHolder.Callback {
         hostWindowParams = null
         surfaceView = null
         mouse?.releaseAll()
-        laptopDeck = null
+        bbDeck = null
         mouse = null
         gestures = null
         cursorView = null
@@ -318,35 +333,42 @@ class DesktopOverlayService : AccessibilityService(), SurfaceHolder.Callback {
         val btn = host.findViewById<android.widget.ImageButton>(R.id.btnMouse)
         btn.visibility = View.VISIBLE
         btn.setOnClickListener { setMouseMode(!mouseMode, btn) }
-        setMouseMode(prefs.virtualMouse || laptopMode, btn)
+        setMouseMode(prefs.virtualMouse, btn)
     }
 
     private fun setMouseMode(on: Boolean, btn: View) {
         if (!on) mouse?.releaseAll()
         mouseMode = on
-        // In laptop mode the cursor stays visible: the deck's touchpad drives it.
-        cursorView?.visibility = if (on || laptopMode) View.VISIBLE else View.GONE
+        // In BB mode the cursor stays visible: the deck's touchpad drives it.
+        cursorView?.visibility = if (on || bbMode) View.VISIBLE else View.GONE
         btn.alpha = if (on) 1f else 0.45f
     }
 
-    private fun setupLaptop(host: View, prefs: Prefs) {
+    private fun setupBb(host: View, sv: DesktopSurfaceView, prefs: Prefs) {
         val kbButton = host.findViewById<View>(R.id.btnKeyboard)
-        val container = host.findViewById<ViewGroup>(R.id.laptopDeck)
-        val area = host.findViewById<View>(R.id.desktopArea)
-        val m = mouse
+        val container = host.findViewById<ViewGroup>(R.id.bbDeck)
+        val area = host.findViewById<ViewGroup>(R.id.desktopArea)
         val g = gestures
-        if (!prefs.laptopMode || m == null || g == null) {
+        if (!prefs.bbMode || g == null) {
             kbButton.visibility = View.GONE
             return
         }
-        val deck = LaptopDeck(host.context, { ev -> sendKeys(listOf(ev)) }, m, g)
+        val m = (8 * resources.displayMetrics.density).toInt()
+        area.setBackgroundColor(BbDeck.BG)
+        area.setPadding(m, m, m, m)
+        val bezel = BezelView(host.context)
+        bezel.target = sv
+        area.addView(bezel, 2, ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+        ))
+        sv.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> bezel.invalidate() }
+        val deck = BbDeck(host.context, { ev -> sendKeys(listOf(ev)) }, g)
         container.addView(deck, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-        laptopDeck = deck
+        bbDeck = deck
         fun apply(show: Boolean) {
             container.visibility = if (show) View.VISIBLE else View.GONE
-            // Desktop takes its natural 16:9 height and the deck fills the rest.
             area.layoutParams = (area.layoutParams as android.widget.LinearLayout.LayoutParams).apply {
-                if (show) { height = ViewGroup.LayoutParams.WRAP_CONTENT; weight = 0f }
+                if (show) { height = bbAreaH; weight = 0f }
                 else { height = 0; weight = 1f }
             }
         }

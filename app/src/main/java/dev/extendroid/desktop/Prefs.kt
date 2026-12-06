@@ -39,9 +39,9 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("overlay", Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
         set(v) = sp.edit().putBoolean("overlay", v).apply()
 
-    var laptopMode: Boolean
-        get() = sp.getBoolean("laptop", false)
-        set(v) = sp.edit().putBoolean("laptop", v).apply()
+    var bbMode: Boolean
+        get() = sp.getBoolean("bbdeck", false)
+        set(v) = sp.edit().putBoolean("bbdeck", v).apply()
 
     var virtualMouse: Boolean
         get() = sp.getBoolean("vmouse", false)

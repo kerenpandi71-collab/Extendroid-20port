@@ -198,9 +198,9 @@ class MainActivity : AppCompatActivity() {
         decor.isChecked = prefs.systemDecorations
         decor.setOnCheckedChangeListener { _, checked -> prefs.systemDecorations = checked }
 
-        val laptop = findViewById<MaterialSwitch>(R.id.laptopSwitch)
-        laptop.isChecked = prefs.laptopMode
-        laptop.setOnCheckedChangeListener { _, checked -> prefs.laptopMode = checked }
+        val bb = findViewById<MaterialSwitch>(R.id.bbSwitch)
+        bb.isChecked = prefs.bbMode
+        bb.setOnCheckedChangeListener { _, checked -> prefs.bbMode = checked }
 
         val mouse = findViewById<MaterialSwitch>(R.id.mouseSwitch)
         mouse.isChecked = prefs.virtualMouse
