@@ -1,8 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/black">
+    android:background="@color/black"
+    android:orientation="vertical">
+
+    <FrameLayout
+        android:id="@+id/desktopArea"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
 
     <dev.extendroid.desktop.DesktopSurfaceView
         android:id="@+id/desktopSurface"
@@ -67,6 +74,13 @@
                 android:src="@drawable/ic_apps" />
 
             <ImageButton
+                android:id="@+id/btnMouse"
+                style="@style/DesktopToolButton"
+                android:contentDescription="@string/cd_mouse"
+                android:src="@drawable/ic_mouse"
+                android:visibility="gone" />
+
+            <ImageButton
                 android:id="@+id/btnKeyboard"
                 style="@style/DesktopToolButton"
                 android:contentDescription="@string/cd_keyboard"
@@ -80,11 +94,12 @@
         </LinearLayout>
     </LinearLayout>
 
-    <LinearLayout
-        android:id="@+id/bbKeyboard"
+    </FrameLayout>
+
+    <FrameLayout
+        android:id="@+id/laptopDeck"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_gravity="bottom"
-        android:orientation="vertical"
+        android:layout_height="0dp"
+        android:layout_weight="1"
         android:visibility="gone" />
-</FrameLayout>
+</LinearLayout>

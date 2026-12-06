@@ -28,8 +28,8 @@
     <string name="launcher_found">%1$d launcher secondary display terdeteksi di HP-mu.</string>
     <string name="launcher_none">Tidak ada launcher secondary display terdeteksi. Desktop tetap jalan, buka aplikasi lewat tombol Aplikasi.</string>
     <string name="decor_switch">Dekorasi sistem (launcher &amp; taskbar bawaan)</string>
-    <string name="bb_switch">Aktifkan mode BB (keyboard BlackBerry + touchpad)</string>
-    <string name="bb_hd_switch">Resolusi BB 1080x1080 (mati = 720x720)</string>
+    <string name="laptop_switch">Mode laptop (desktop di atas, keyboard Gboard + touchpad di bawah)</string>
+    <string name="mouse_switch">Mouse virtual aktif saat mulai (layar jadi touchpad)</string>
 
     <string name="section_desktop_mode">Mode desktop</string>
     <string name="desktop_mode_on">Freeform &amp; mode desktop aktif.</string>
@@ -53,6 +53,7 @@
     <string name="cd_home">Home</string>
     <string name="cd_apps">Aplikasi</string>
     <string name="cd_keyboard">Keyboard</string>
+    <string name="cd_mouse">Mouse virtual</string>
     <string name="cd_exit">Tutup desktop</string>
     <string name="cd_collapse">Sembunyikan toolbar</string>
     <string name="overlay_switch">Metode Dextop: overlay display + aksesibilitas (Android 11+)</string>

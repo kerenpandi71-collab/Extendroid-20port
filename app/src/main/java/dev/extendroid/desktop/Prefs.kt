@@ -39,13 +39,13 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("overlay", Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
         set(v) = sp.edit().putBoolean("overlay", v).apply()
 
-    var bbMode: Boolean
-        get() = sp.getBoolean("bb", false)
-        set(v) = sp.edit().putBoolean("bb", v).apply()
+    var laptopMode: Boolean
+        get() = sp.getBoolean("laptop", false)
+        set(v) = sp.edit().putBoolean("laptop", v).apply()
 
-    var bbRes1080: Boolean
-        get() = sp.getBoolean("bb1080", false)
-        set(v) = sp.edit().putBoolean("bb1080", v).apply()
+    var virtualMouse: Boolean
+        get() = sp.getBoolean("vmouse", false)
+        set(v) = sp.edit().putBoolean("vmouse", v).apply()
 
     fun resolution(context: Context): Pair<Int, Int> = when (profile) {
         PROFILE_1080 -> 1920 to 1080

@@ -198,18 +198,13 @@ class MainActivity : AppCompatActivity() {
         decor.isChecked = prefs.systemDecorations
         decor.setOnCheckedChangeListener { _, checked -> prefs.systemDecorations = checked }
 
-        val bb = findViewById<MaterialSwitch>(R.id.bbSwitch)
-        bb.isChecked = prefs.bbMode
-        bb.setOnCheckedChangeListener { _, checked -> prefs.bbMode = checked }
+        val laptop = findViewById<MaterialSwitch>(R.id.laptopSwitch)
+        laptop.isChecked = prefs.laptopMode
+        laptop.setOnCheckedChangeListener { _, checked -> prefs.laptopMode = checked }
 
-        val bbHd = findViewById<MaterialSwitch>(R.id.bbHdSwitch)
-        bbHd.isEnabled = prefs.bbMode
-        bbHd.isChecked = prefs.bbRes1080
-        bbHd.setOnCheckedChangeListener { _, checked -> prefs.bbRes1080 = checked }
-        bb.setOnCheckedChangeListener { _, checked ->
-            prefs.bbMode = checked
-            bbHd.isEnabled = checked
-        }
+        val mouse = findViewById<MaterialSwitch>(R.id.mouseSwitch)
+        mouse.isChecked = prefs.virtualMouse
+        mouse.setOnCheckedChangeListener { _, checked -> prefs.virtualMouse = checked }
     }
 
     // ------------------------------------------------------ desktop mode

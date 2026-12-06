@@ -63,7 +63,12 @@ class DesktopOverlayService : AccessibilityService(), SurfaceHolder.Callback {
     private var legacyDisplay = false
     private var creating = false
     private var lastSurface: Surface? = null
-    private var bbPanel: BbKeyboardPanel? = null
+    private var laptopDeck: LaptopDeck? = null
+    private var mouse: VirtualMouse? = null
+    private var gestures: TouchpadGestures? = null
+    private var cursorView: CursorView? = null
+    private var mouseMode = false
+    private var laptopMode = false
     private var perfSaved: Array<String?>? = null
     private var dw = 1920
     private var dh = 1080
@@ -97,27 +102,22 @@ class DesktopOverlayService : AccessibilityService(), SurfaceHolder.Callback {
     fun showDesktop() {
         if (root != null) return
         val prefs = Prefs(this)
-        val res = if (prefs.bbMode) {
-            // BlackBerry mode runs a square display, like the classic devices.
-            val side = if (prefs.bbRes1080) 1080 else 720
-            side to side
-        } else prefs.resolution(this)
-        // Portrait phones get a portrait virtual display: swap the landscape
-        // resolution so the desktop fills the screen instead of letterboxing.
+        laptopMode = prefs.laptopMode
+        val res = prefs.resolution(this)
+        // Portrait phones get a portrait virtual display so the desktop fills the
+        // screen. Laptop mode keeps a landscape desktop on top of the deck.
         val portrait = resources.configuration.orientation ==
                 android.content.res.Configuration.ORIENTATION_PORTRAIT
-        dw = if (portrait) res.second else res.first
-        dh = if (portrait) res.first else res.second
-        dpi = if (prefs.bbMode) {
-            if (prefs.bbRes1080) 240 else 180
-        } else prefs.effectiveDpi(this)
+        val swap = portrait && !laptopMode
+        dw = if (swap) res.second else res.first
+        dh = if (swap) res.first else res.second
+        dpi = prefs.effectiveDpi(this)
 
         val ctx = ContextThemeWrapper(this, R.style.Theme_ExtendroidDesktop_Desktop)
         val v = LayoutInflater.from(ctx).inflate(R.layout.activity_desktop, null)
         val sv = v.findViewById<DesktopSurfaceView>(R.id.desktopSurface)
         status = v.findViewById(R.id.desktopStatus)
         v.findViewById<View>(R.id.btnApps).visibility = View.GONE
-        setupBbKeyboard(v, prefs)
         val items = v.findViewById<View>(R.id.toolbarItems)
         v.findViewById<View>(R.id.btnCollapse).setOnClickListener {
             items.visibility = if (items.visibility == View.VISIBLE) View.GONE else View.VISIBLE
@@ -131,8 +131,15 @@ class DesktopOverlayService : AccessibilityService(), SurfaceHolder.Callback {
         // SurfaceFlinger skip per-frame blending, which costs frames in games.
         sv.holder.setFormat(PixelFormat.OPAQUE)
         sv.holder.addCallback(this)
-        sv.onInput = { forwardMotion(it) }
         surfaceView = sv
+        setupMouse(v, sv, prefs)
+        setupLaptop(v, prefs)
+        sv.onInput = { ev ->
+            val g = gestures
+            if (mouseMode && g != null && ev.isFromSource(android.view.InputDevice.SOURCE_TOUCHSCREEN)) {
+                g.onTouch(ev, sv)
+            } else forwardMotion(ev)
+        }
         applyPerfProfile()
 
         // Dextop's exact host-window recipe: TRANSLUCENT format over a black
@@ -198,7 +205,11 @@ class DesktopOverlayService : AccessibilityService(), SurfaceHolder.Callback {
         root = null
         hostWindowParams = null
         surfaceView = null
-        bbPanel = null
+        mouse?.releaseAll()
+        laptopDeck = null
+        mouse = null
+        gestures = null
+        cursorView = null
         val hadDisplay = displayId >= 0
         val goneId = displayId
         val legacy = legacyDisplay
@@ -286,31 +297,62 @@ class DesktopOverlayService : AccessibilityService(), SurfaceHolder.Callback {
         }.start()
     }
 
-    private fun setupBbKeyboard(host: View, prefs: Prefs) {
+    private fun setupMouse(host: View, sv: DesktopSurfaceView, prefs: Prefs) {
+        val area = host.findViewById<ViewGroup>(R.id.desktopArea)
+        val cv = CursorView(host.context)
+        cv.target = sv
+        // Above the surface, below the status text and toolbar.
+        area.addView(cv, 1, ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+        ))
+        val m = VirtualMouse({ ev -> sendMotion(ev) }, cv)
+        m.setDisplaySize(dw, dh)
+        mouse = m
+        cursorView = cv
+        // Pointer speed scales with how much bigger the display is than the finger area.
+        gestures = TouchpadGestures(m) {
+            val w = surfaceView?.width?.takeIf { it > 0 } ?: 1000
+            (dw.toFloat() / w).coerceIn(0.8f, 4f) * 1.2f
+        }
+        sv.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> cv.invalidate() }
+        val btn = host.findViewById<android.widget.ImageButton>(R.id.btnMouse)
+        btn.visibility = View.VISIBLE
+        btn.setOnClickListener { setMouseMode(!mouseMode, btn) }
+        setMouseMode(prefs.virtualMouse || laptopMode, btn)
+    }
+
+    private fun setMouseMode(on: Boolean, btn: View) {
+        if (!on) mouse?.releaseAll()
+        mouseMode = on
+        // In laptop mode the cursor stays visible: the deck's touchpad drives it.
+        cursorView?.visibility = if (on || laptopMode) View.VISIBLE else View.GONE
+        btn.alpha = if (on) 1f else 0.45f
+    }
+
+    private fun setupLaptop(host: View, prefs: Prefs) {
         val kbButton = host.findViewById<View>(R.id.btnKeyboard)
-        val container = host.findViewById<ViewGroup>(R.id.bbKeyboard)
-        if (!prefs.bbMode) {
+        val container = host.findViewById<ViewGroup>(R.id.laptopDeck)
+        val area = host.findViewById<View>(R.id.desktopArea)
+        val m = mouse
+        val g = gestures
+        if (!prefs.laptopMode || m == null || g == null) {
             kbButton.visibility = View.GONE
             return
         }
-        val panel = BbKeyboardPanel(
-            host.context,
-            { events -> sendKeys(events) },
-            { event -> sendMotion(event) }
-        )
-        panel.setDisplaySize(dw, dh)
-        container.addView(
-            panel,
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        )
-        container.visibility = View.VISIBLE
-        bbPanel = panel
-        kbButton.visibility = View.VISIBLE
-        kbButton.setOnClickListener {
-            container.visibility =
-                if (container.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        val deck = LaptopDeck(host.context, { ev -> sendKeys(listOf(ev)) }, m, g)
+        container.addView(deck, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        laptopDeck = deck
+        fun apply(show: Boolean) {
+            container.visibility = if (show) View.VISIBLE else View.GONE
+            // Desktop takes its natural 16:9 height and the deck fills the rest.
+            area.layoutParams = (area.layoutParams as android.widget.LinearLayout.LayoutParams).apply {
+                if (show) { height = ViewGroup.LayoutParams.WRAP_CONTENT; weight = 0f }
+                else { height = 0; weight = 1f }
+            }
         }
+        apply(true)
+        kbButton.visibility = View.VISIBLE
+        kbButton.setOnClickListener { apply(container.visibility != View.VISIBLE) }
     }
 
     private fun sendKeys(events: List<KeyEvent>) {
